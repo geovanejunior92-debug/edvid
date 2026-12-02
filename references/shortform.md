@@ -947,6 +947,11 @@ teto; TODAS as linhas usam o mesmo tamanho (o da mais larga, para caber em 960 p
 em caixa alta, contorno preto grosso — escolhida por ele no vídeo 07). Com `bloco`,
 quebre em 4 linhas curtas: em 3 a letra encolhe demais. Substitui `hookStacked`/`hook`
 (desligue os dois). Em tela dividida, a primeira janela entra no `end` da capa.
+`font: "realce"` (2026-12-02, série tela dividida da @r07qxo): Poppins 800 branca sobre
+caixa vermelha por linha (`accent`, padrão `#E11D2E`), sem contorno. Quando a capa fica
+SOBRE a costura desde o início (pedido dele nessa série), use `y` ≈ 0.405 com 4 linhas
+curtas e `size` 76: o bloco centraliza em ~970 px, dentro da dissolução 874–1066. O
+`hook.style:"realce"` não serve para frase longa: ele força 2 linhas e a letra encolhe.
 
 ### `anotacao` — legenda manuscrita escrita à mão (2026-09-03)
 

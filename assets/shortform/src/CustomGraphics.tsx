@@ -253,7 +253,7 @@ export const CustomGraphics: React.FC = () => {
 //   quote       {start,end,text,source?}                citação com aspas grandes
 //   progress    {start,end,label,from,to,suffix?}       barra que enche de `from` a `to`
 //   callout     {start,end,text,x,y}                    pílula com anel pulsante num ponto (0–1)
-//   capa        {start,end,lines[],size?,y?}            título de capa serifado, branco, contorno fino + sombra
+//   capa        {start,end,lines[],size?,y?,font?}      título de capa: serifada | bloco | realce (caixa vermelha por linha, cor em accent)
 //
 // `sfx: false` desliga o whoosh de entrada de um gráfico. Cores: `accent` aceita
 // um nome da TITLE_ACCENT_PALETTE (dourado, azul…) ou um hex.
@@ -290,7 +290,7 @@ type GAnotacao = GraphicBase & {
 // contorno escuro fino e sombra curta — o visual de texto de Reels que ele
 // mandou como referência. `size` é TETO: cada linha encolhe para caber em
 // CAPA_MAXW. `y` = fração do topo onde o bloco começa.
-type GCapa = GraphicBase & {kind: 'capa'; lines: string[]; size?: number; y?: number; color?: string; font?: 'serifada' | 'bloco'};
+type GCapa = GraphicBase & {kind: 'capa'; lines: string[]; size?: number; y?: number; color?: string; font?: 'serifada' | 'bloco' | 'realce'};
 type Graphic = GLowerThird | GStat | GList | GCompare | GQuote | GProgress | GCallout | GAnotacao | GCapa;
 
 // Contagens de quadros a 30fps; F() converte para o fps real (ver fps.ts).
@@ -747,6 +747,9 @@ const MONTSERRAT = loadMontserrat('normal', {weights: ['900']}).fontFamily;
 const CAPA_FONTS = {
   serifada: {family: FRAUNCES, weight: '800', upper: false, stroke: 0.06, tracking: -1, lh: 1.12},
   bloco: {family: MONTSERRAT, weight: '900', upper: true, stroke: 0.24, tracking: 1, lh: 1.1},
+  // realce (2026-12-02, série tela dividida r07qxo): Poppins 800 branca sobre
+  // caixa vermelha por linha, sem contorno — a capa da referência.
+  realce: {family: fontFamily, weight: '800', upper: false, stroke: 0, tracking: -0.5, lh: 1.0},
 } as const;
 const CAPA_MAXW = 960;
 
@@ -785,9 +788,9 @@ const CapaEl: React.FC<{g: GCapa}> = ({g}) => {
                 color: g.color ?? '#ffffff',
                 textAlign: 'center',
                 whiteSpace: 'pre',
-                WebkitTextStroke: `${Math.max(3, Math.round(size * P.stroke))}px #111`,
-                paintOrder: 'stroke fill',
-                textShadow: '0 4px 10px rgba(0,0,0,0.55)',
+                ...(g.font === 'realce'
+                  ? {background: g.accent ?? '#E11D2E', padding: `${Math.round(size * 0.12)}px ${Math.round(size * 0.24)}px`, marginBottom: Math.round(size * 0.06), borderRadius: Math.round(size * 0.08)}
+                  : {WebkitTextStroke: `${Math.max(3, Math.round(size * P.stroke))}px #111`, paintOrder: 'stroke fill', textShadow: '0 4px 10px rgba(0,0,0,0.55)'}),
               }}
             >
               {ln}
