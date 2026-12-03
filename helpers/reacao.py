@@ -30,6 +30,8 @@ VELOCIDADE = 1.07
 RAIZ = Path(__file__).resolve().parent.parent
 FONTE = RAIZ / "assets/fonts/Poppins-ExtraBold.ttf"
 WHOOSH = RAIZ / "assets/shortform/public/sfx/whoosh.mp3"
+WHOOSH_FX = RAIZ / "assets/shortform/public/sfx/whoosh-bright.mp3"  # efeitos de transição (job["efeitos"])
+EFX_INTERVALO = 5.0               # mínimo entre dois efeitos de transição
 LEG_Y, LEG_H = 1180, 560          # faixa da legenda nova, acima da dissolução
 FONTE_ID = RAIZ / "assets/fonts/Poppins-Light.ttf"
 FONTE_CARTAO = RAIZ / "assets/fonts/Montserrat-ExtraBold.ttf"
@@ -455,6 +457,29 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     for xi in ins:
         inp += ["-ss", f"{xi.get('src', 0):.3f}", "-t", f"{xi['ate'] - xi['de'] + 0.2:.3f}", "-i", xi["arquivo"]]
 
+    # efeitos (pedido de 2026-12-03): clarão curto + whoosh suave em cada emenda de corte do
+    # conteúdo e em cada volta do laço da escuta (o clarão esconde o salto). Mínimo de 5 s entre eles.
+    efx = []
+    if job.get("efeitos"):
+        cand, c = [], 0.0
+        for a, b in fica[:-1]:
+            c += b - a
+            if c > T + 0.3:
+                cand.append(d_a + c)
+        if corte:
+            o = segs[0][1] - segs[0][0]
+            for sg in segs[1:]:
+                cand.append(d_a + o - XFADE / 2)
+                o += (sg[1] - sg[0]) - XFADE
+        for t in sorted(cand):
+            if t < d_a + 2 or t > x - 2 or (efx and t - efx[-1] < EFX_INTERVALO):
+                continue
+            efx.append(t)
+    i_wb = None
+    if efx:
+        i_wb = len([a for a in inp if a == "-i"])
+        inp += ["-i", str(WHOOSH_FX)]
+
     f = []
     for i in range(n):
         f.append(f"[{i}:v]fps={FPS},setsar=1,format=yuv420p[b{i}]")
@@ -556,27 +581,40 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     f.append(f"color=white:s={W}x{H}:r={FPS}:d={sobe + desce:.4f},format=yuva420p,"
              f"fade=t=in:st=0:d={sobe:.4f}:alpha=1,fade=t=out:st={sobe:.4f}:d={desce:.4f}:alpha=1,"
              f"colorchannelmixer=aa=0.62,setpts=PTS+{x - sobe:.4f}/TB[fl]")
+    base_v = "todo"
     if corte:  # clarão rápido no corte da abertura para o take ouvindo
         f.append(f"color=white:s={W}x{H}:r={FPS}:d={sobe + desce:.4f},format=yuva420p,"
                  f"fade=t=in:st=0:d={sobe:.4f}:alpha=1,fade=t=out:st={sobe:.4f}:d={desce:.4f}:alpha=1,"
                  f"colorchannelmixer=aa=0.62,setpts=PTS+{d_a - sobe:.4f}/TB[fl0]")
         f.append("[todo][fl0]overlay=0:0:eof_action=pass[todo2]")
-        f.append(f"[todo2][fl]overlay=0:0:eof_action=pass,format=yuv420p,setpts=PTS/{VELOCIDADE}[v]")
-    else:
-        f.append(f"[todo][fl]overlay=0:0:eof_action=pass,format=yuv420p,setpts=PTS/{VELOCIDADE}[v]")
+        base_v = "todo2"
+    for k, t in enumerate(efx):
+        f.append(f"color=white:s={W}x{H}:r={FPS}:d={sobe + desce:.4f},format=yuva420p,"
+                 f"fade=t=in:st=0:d={sobe:.4f}:alpha=1,fade=t=out:st={sobe:.4f}:d={desce:.4f}:alpha=1,"
+                 f"colorchannelmixer=aa=0.5,setpts=PTS+{t - sobe:.4f}/TB[fx{k}]")
+        f.append(f"[{base_v}][fx{k}]overlay=0:0:eof_action=pass[tfx{k}]")
+        base_v = f"tfx{k}"
+    f.append(f"[{base_v}][fl]overlay=0:0:eof_action=pass,format=yuv420p,setpts=PTS/{VELOCIDADE}[v]")
     st = "aresample=48000,aformat=channel_layouts=stereo"
     f.append(f"[0:a]atrim=duration={d_a:.3f},asetpts=PTS-STARTPTS,volume={g_e:.2f}dB,afade=t=out:st={d_a - 0.05:.3f}:d=0.05,{st}[a1]")
     f.append(f"[{i_c}:a]volume={g_c:.2f}dB,afade=t=in:d=0.03,afade=t=out:st={L - 0.05:.3f}:d=0.05,{st}[a2]")
     f.append(f"[{i_s}:a]volume={g_s:.2f}dB,afade=t=out:st={d_c - 0.12:.3f}:d=0.12,{st}[a3]")
     f.append("[a1][a2][a3]concat=n=3:v=0:a=1[voz]")
+    sons = ["voz", "wh"]
     if corte:
         f.append(f"[{i_w}:a]asplit=2[w1][w2]")
         f.append(f"[w1]volume=0.5,adelay={int((x - 1 / FPS) * 1000)}:all=1,{st}[wh]")
         f.append(f"[w2]volume=0.35,adelay={int((d_a - 1 / FPS) * 1000)}:all=1,{st}[wh0]")
-        f.append(f"[voz][wh][wh0]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.89:level=false,atempo={VELOCIDADE}[a]")
+        sons.append("wh0")
     else:
         f.append(f"[{i_w}:a]volume=0.5,adelay={int((x - 1 / FPS) * 1000)}:all=1,{st}[wh]")
-        f.append(f"[voz][wh]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false,atempo={VELOCIDADE}[a]")
+    if efx:
+        f.append(f"[{i_wb}:a]asplit={len(efx)}" + "".join(f"[wb{k}]" for k in range(len(efx))))
+        for k, t in enumerate(efx):
+            f.append(f"[wb{k}]volume=0.3,adelay={int(max(0.0, t - 0.1) * 1000)}:all=1,{st}[wbx{k}]")
+            sons.append(f"wbx{k}")
+    f.append("".join(f"[{s_}]" for s_ in sons) + f"amix=inputs={len(sons)}:duration=first:normalize=0,"
+             f"alimiter=limit=0.89:level=false,atempo={VELOCIDADE}[a]")
 
     Path(saida).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *inp, "-filter_complex", ";".join(f),
@@ -584,7 +622,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
                     "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", saida], check=True)
     return {"saida": saida, "conteudo_s": round(L, 2), "total_s": round(duracao(saida), 2), "laco": segs, "dif_emenda": dif,
             "fim_abertura": round(d_a / VELOCIDADE, 2), "clarao": round(x / VELOCIDADE, 2), "base_capa": base_capa, "capa_ate": round(D / VELOCIDADE, 2),
-            "legendas": len(grupos), "ganhos_db": [round(g_e, 1), round(g_c, 1), round(g_s, 1)]}
+            "legendas": len(grupos), "efeitos": [round(t / VELOCIDADE, 2) for t in efx], "ganhos_db": [round(g_e, 1), round(g_c, 1), round(g_s, 1)]}
 
 
 if __name__ == "__main__":
