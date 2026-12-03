@@ -293,19 +293,21 @@ def camada_legenda(grupos, total: float, tmp: str) -> str:
     return lista
 
 
-def identificacao(destino: str) -> None:
-    """Nome e registro, discretos, só nos trechos em que o médico fala."""
+def identificacao(destino: str, nome: str = ID_NOME, reg: str = ID_REG) -> None:
+    """Nome e registro, discretos, só nos trechos em que o médico fala.
+    job["id_nome"] / job["id_reg"] trocam a pessoa (ex.: vídeo da Isabelly); registro vazio sai só o nome."""
+    linhas = [(y, t, tam) for y, t, tam in ((70, nome, 66), (156, reg, 50)) if t]
     # sombra suave por baixo (2026-11-22): sem ela, o texto branco some em camisa clara ou teclado
     sombra = Image.new("RGBA", (W, 240), (0, 0, 0, 0))
     ds = ImageDraw.Draw(sombra)
-    for y, txt, tam in ((70, ID_NOME, 66), (156, ID_REG, 50)):
+    for y, txt, tam in linhas:
         ds.text((W / 2, y + 3), txt, font=ImageFont.truetype(str(FONTE_ID), tam), fill=(0, 0, 0, 255),
                 anchor="mm", stroke_width=6, stroke_fill=(0, 0, 0, 255))
     sombra = sombra.filter(ImageFilter.GaussianBlur(10))
     sombra.putalpha(sombra.getchannel("A").point(lambda v: int(v * 0.6)))
     im = sombra
     d = ImageDraw.Draw(im)
-    for y, txt, tam in ((70, ID_NOME, 66), (156, ID_REG, 50)):
+    for y, txt, tam in linhas:
         f = ImageFont.truetype(str(FONTE_ID), tam)
         d.text((W / 2, y), txt, font=f, fill=(255, 255, 255, 235), anchor="mm",
                stroke_width=3, stroke_fill=(0, 0, 0, 110))
@@ -411,7 +413,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     grupos = [(max(a - T, 0.0), b - T, t) for a, b, t in grupos_todos if b - T > 0.2]
     lista = camada_legenda(grupos, L - T, tmp)
     ident = f"{tmp}/id.png"
-    identificacao(ident)
+    identificacao(ident, job.get("id_nome", ID_NOME), job.get("id_reg", ID_REG))
 
     if corte:
         inp = ["-ss", f"{t0:.3f}", "-t", f"{d_a:.3f}", "-i", ent["arquivo"]]
