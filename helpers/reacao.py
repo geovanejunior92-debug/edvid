@@ -344,6 +344,27 @@ def mascara_alta(destino: str, largura: int) -> None:
     Image.fromarray(np.tile(col[:, None], (1, 16))).convert("L").save(destino)
 
 
+# Chamada de abertura do criador do conteúdo (2026-12-03): a entrada do Dr. Geovane já diz
+# "olha esse vídeo que viralizou"; se o conteúdo começa com a chamada do outro ("você viu esse
+# vídeo que viralizou?", "presta atenção nesse vídeo", "assiste aí"), a voz dele repete a mesma
+# frase logo depois. O "ini" do job tem que começar depois dela. job["abertura_ok"] = true libera.
+CHAMADA = re.compile(
+    r"(viu esse v[íi]deo|olha esse v[íi]deo|v[íi]deo (aqui )?que viraliz|presta aten[çc][ãa]o nesse v[íi]deo"
+    r"|v[íi]deo mais comentado|assiste a[íi]\b|me segue|segue (aqui|a gente|o perfil)|meu nome [ée])")
+
+
+def checar_abertura(job: dict) -> None:
+    if job.get("abertura_ok"):
+        return
+    ini = job["ini"]
+    ws = [w for x, y, w in job.get("palavras", []) if y > ini + 0.02 and x < ini + 6]
+    txt = " ".join(ws).lower()
+    m = CHAMADA.search(txt)
+    if m:
+        raise SystemExit(f"Abertura do conteúdo começa com a chamada do criador ({m.group(0)!r}) logo depois de "
+                         f"ini={ini}: \"{txt[:90]}\". Mova o ini para depois dela, ou use \"abertura_ok\": true.")
+
+
 def montar(job: dict, biblioteca: str, saida: str) -> dict:
     lib = json.load(open(os.path.expanduser(biblioteca)))["clipes"]
     ent, sai = lib[f"entrada {job['entrada']}"], lib[f"saida {job['saida']}"]
@@ -356,6 +377,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     conteudo_limpo(arq, fica, limpo)
     L = duracao(limpo)
 
+    checar_abertura(job)
     pal, base = [], 0.0
     for a, b in fica:
         pal += [(x - a + base, y - a + base, w) for x, y, w in job["palavras"] if a - 0.05 <= x and x < b]
