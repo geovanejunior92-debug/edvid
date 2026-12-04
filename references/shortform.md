@@ -952,6 +952,18 @@ caixa vermelha por linha (`accent`, padrão `#E11D2E`), sem contorno. Quando a c
 SOBRE a costura desde o início (pedido dele nessa série), use `y` ≈ 0.405 com 4 linhas
 curtas e `size` 76: o bloco centraliza em ~970 px, dentro da dissolução 874–1066. O
 `hook.style:"realce"` não serve para frase longa: ele força 2 linhas e a letra encolhe.
+Correção dele no mesmo dia: 4 linhas cobriram o rosto. Padrão da série = **2 linhas**,
+`size` ~54, `y` ~0.37, apoiadas no cabelo, rosto inteiro à mostra.
+
+### `contador` — "NUTRIENTE 1 DE 3" fixo no alto (2026-12-03)
+
+Pedido dele para todo vídeo em lista (N nutrientes, N alimentos): um selo fixo que
+diz em que item o vídeo está e quanto falta, para prender quem quer chegar ao último.
+`{kind:"contador", start, end, label:"Nutriente", current:1, total:3, y?:0.085, accent?}`.
+Um gráfico por número, colados (o `end` de um é o `start` do próximo): a troca faz
+um pulo de escala. Começa na fala do item 1 e vai até o fim do último item. Pílula
+escura com borda na cor de destaque, número na cor de destaque e bolinhas que
+acendem. Em tela dividida fica por cima da faixa de cima, abaixo da barra do Reels.
 
 ### `anotacao` — legenda manuscrita escrita à mão (2026-09-03)
 

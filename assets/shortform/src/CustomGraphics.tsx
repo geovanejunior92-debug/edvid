@@ -254,6 +254,7 @@ export const CustomGraphics: React.FC = () => {
 //   progress    {start,end,label,from,to,suffix?}       barra que enche de `from` a `to`
 //   callout     {start,end,text,x,y}                    pílula com anel pulsante num ponto (0–1)
 //   capa        {start,end,lines[],size?,y?,font?}      título de capa: serifada | bloco | realce (caixa vermelha por linha, cor em accent)
+//   contador    {start,end,label,current,total,y?}      selo fixo "NUTRIENTE 1 DE 3" com bolinhas; um item por número, troca com pulo
 //
 // `sfx: false` desliga o whoosh de entrada de um gráfico. Cores: `accent` aceita
 // um nome da TITLE_ACCENT_PALETTE (dourado, azul…) ou um hex.
@@ -291,7 +292,11 @@ type GAnotacao = GraphicBase & {
 // mandou como referência. `size` é TETO: cada linha encolhe para caber em
 // CAPA_MAXW. `y` = fração do topo onde o bloco começa.
 type GCapa = GraphicBase & {kind: 'capa'; lines: string[]; size?: number; y?: number; color?: string; font?: 'serifada' | 'bloco' | 'realce'};
-type Graphic = GLowerThird | GStat | GList | GCompare | GQuote | GProgress | GCallout | GAnotacao | GCapa;
+// Contador fixo (2026-12-03, pedido dele): "NUTRIENTE 1 DE 3" no alto da tela,
+// atualizado a cada item, para prender quem quer saber quanto falta. Um gráfico
+// por número, colados (end de um = start do próximo): a troca faz um pulo.
+type GContador = GraphicBase & {kind: 'contador'; label: string; current: number; total: number; y?: number};
+type Graphic = GLowerThird | GStat | GList | GCompare | GQuote | GProgress | GCallout | GAnotacao | GCapa | GContador;
 
 // Contagens de quadros a 30fps; F() converte para o fps real (ver fps.ts).
 const G_ENTER = 8; // frames de entrada (~270ms)
@@ -802,6 +807,36 @@ const CapaEl: React.FC<{g: GCapa}> = ({g}) => {
   );
 };
 
+const ContadorEl: React.FC<{g: GContador}> = ({g}) => {
+  const w = useGraphicWindow(g);
+  if (!w) return null;
+  const accent = gAccent(g.accent ?? '#E11D2E');
+  // pulo na troca: 1,18 → 1 em ~0,25 s
+  const pop = interpolate(w.local, [0, w.F(4), w.F(8)], [0.82, 1.14, 1], {extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+  return (
+    <AbsoluteFill style={{justifyContent: 'flex-start', alignItems: 'center', paddingTop: (g.y ?? 0.085) * 1920, pointerEvents: 'none'}}>
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', gap: 18,
+          padding: '14px 28px', borderRadius: 999,
+          background: 'rgba(10, 12, 18, 0.78)', border: `3px solid ${accent}`,
+          boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
+          opacity: w.exit, transform: `scale(${pop})`,
+        }}
+      >
+        <span style={{fontFamily, fontWeight: 800, fontSize: 40, letterSpacing: 1, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre'}}>
+          {g.label} <span style={{color: accent}}>{g.current}</span> de {g.total}
+        </span>
+        <div style={{display: 'flex', gap: 8}}>
+          {Array.from({length: g.total}, (_, i) => (
+            <div key={i} style={{width: 16, height: 16, borderRadius: 8, background: i < g.current ? accent : 'rgba(255,255,255,0.28)'}} />
+          ))}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const Graphics: React.FC<{items: Graphic[]}> = ({items}) => (
   <>
     {items.map((g, i) => {
@@ -823,6 +858,8 @@ export const Graphics: React.FC<{items: Graphic[]}> = ({items}) => (
           return <React.Fragment key={key}><GraphicSfx g={g} /><CalloutEl g={g} /></React.Fragment>;
         case 'capa':
           return <React.Fragment key={key}><GraphicSfx g={g} /><CapaEl g={g} /></React.Fragment>;
+        case 'contador':
+          return <ContadorEl key={key} g={g} />;
         case 'anotacao':
           // sem GraphicSfx: o som desta é a digitação, não o whoosh de cartão
           return <AnotacaoEl key={key} g={g} />;
