@@ -602,6 +602,12 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
    é apagado (cada cue traz `origin`, e só as automáticas se refazem), o som de uma
    transição é TROCADO em vez de empilhado, e a transição do encerramento fica muda
    para só o swell soar. Riser e whoosh-rev são banidos: nenhum helper os propõe.
+   **Biblioteca compartilhada (2026-12-03):** além do pacote do template, há
+   centenas de efeitos em `~/Videos/sfx-biblioteca` (pacote ITCFILMS do Drive +
+   efeitos extraídos de reels de vitrine). Buscar com `helpers/sfx_biblioteca.py
+   search <termo> [--tipo whoosh]` e trazer para o projeto com `copy <id>
+   <edit>/public/sfx/`; o cue usa o nome copiado. Ver a seção "Biblioteca
+   compartilhada" em `references/sfx-catalogo.md`.
 
 10b-pre. **Buscar na Shutterstock, baixar as prévias, ASSISTIR, e escolher o
    clipe necessário (tarefa fixa, 2026-08-17; autorização reafirmada em

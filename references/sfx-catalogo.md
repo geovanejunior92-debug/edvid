@@ -135,3 +135,35 @@ do `sfx_plan.py`. `riser-long.mp3` e `riser-deep.mp3` continuam em disco mas
 NENHUMA variante entra sozinha — só se ele pedir um riser por nome. Não
 reintroduzir "tensão antes do ponto" com outro arquivo: o que ele rejeitou foi o
 efeito, não o arquivo.
+
+## Biblioteca compartilhada (2026-12-03) — vale para todas as skills de vídeo
+
+Pedido do usuário: *"adicione a sua base de efeitos sonoros onde será utilizado
+por todas as skills e/ou edições de vídeos"*. É **SOMA** ao pacote do template,
+como sempre: a paleta base continua, a biblioteca amplia as opções.
+
+**Onde:** `~/Videos/sfx-biblioteca/` (ou `$SFX_BIBLIOTECA`). Fora do repositório
+de propósito: são arquivos de terceiros e o repo do edvid é público.
+
+| Pasta | O que é |
+|---|---|
+| `itcfilms/` | pacote "1000+ ITCFILMS SFX" que ele mandou pelo Google Drive |
+| `extraidos/<id>/` | efeitos recortados (WAV 48 kHz, pico −1 dBFS) de 9 reels de vitrine de efeitos que ele baixou do próprio perfil; cada pasta tem `indice.json` com tipo, tempo, confiança e rótulo da tela |
+| `indice.json` | índice único, gerado por `sfx_biblioteca.py index` |
+
+**Helper:** `helpers/sfx_biblioteca.py` (só biblioteca padrão + ffmpeg/ffprobe).
+- `index` reconstrói o índice (rodar depois de acrescentar arquivos);
+- `tipos` mostra a contagem por tipo;
+- `search <termo> [--tipo T] [--max-dur 2]` lista id, tipo, duração e caminho;
+- `copy <id> <edit>/public/sfx/ [--nome x.mp3]` converte para mp3 320k dentro do
+  projeto — o `SfxCues` do Remotion e o `master_audio.py` do it-reelsmaker só
+  tocam o que está na pasta do projeto.
+
+**Regras que continuam valendo com a biblioteca:**
+- riser e whoosh-rev são BANIDOS: o índice os marca (`banido: true`) e a busca
+  os esconde; `--incluir-banidos` só se ele pedir o efeito pelo nome;
+- todo efeito precisa de par visual (flash, corte, janela, texto aparecendo);
+- dose: 2–3 acentos novos por vídeo, três em 60 s bastam;
+- `meme`/`meme-voz` (FAAH, Vine Boom, Bruh…) só quando o tom do vídeo pedir humor —
+  conteúdo médico sério não leva meme;
+- confiança `baixa` no índice dos extraídos = pode ter resto de voz; ouvir antes.
