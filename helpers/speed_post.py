@@ -106,10 +106,17 @@ def reescalar_edl(edl: dict, razao: float) -> None:
         edl["total_duration_s"] = round(float(edl["total_duration_s"]) * razao, 3)
 
 
-def reescalar_transcricao(path: Path, razao: float) -> bool:
+def reescalar_transcricao(path: Path, razao: float, speed: float | None = None) -> bool:
     if not path.is_file():
         return False
     doc = json.loads(path.read_text())
+    # O transcript guarda a velocidade em que está. Sem isso, re-renderizar a Fase 1
+    # sem transcrever de novo fazia o cut.json (já acelerado) ser dividido outra vez
+    # por 1,07 e todas as palavras adiantavam (Dra. Isabelly, 04/12/2026).
+    if speed is not None:
+        if "_speed_post" in doc:
+            razao = float(doc["_speed_post"]) / speed
+        doc["_speed_post"] = speed
 
     def tempos(no):
         if isinstance(no, dict):
@@ -177,7 +184,7 @@ def aplicar(cut: Path, edl_path: Path, cut_1x: Path, speed: float | None = None,
 
     razao = atual / speed
     if transcript:
-        reescalar_transcricao(transcript, razao)
+        reescalar_transcricao(transcript, razao, speed)
     if cues:
         reescalar_cues(cues, razao)
     reescalar_edl(edl, razao)
