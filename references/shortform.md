@@ -975,6 +975,8 @@ dele) ou `"mono"` (JetBrains Mono). `name` + `typeAt` (segundo absoluto) + `cps`
 o nome do item letra a letra com cursor, na hora em que ele fala o nome. O som do teclado
 vai em `sfxCues` (ex.: `typing_DaOKXFBx31n_04.5.wav` da biblioteca, 1,2 s → `cps =
 letras/1,1`). Não pôr pop/ding na troca: ele reprovou som "que não tem nada a ver".
+Com `label:""` some a linha "N DE M" e fica só a palavra digitada: serve para destacar
+termos-chave fora de lista (ex.: NUTRIENTES, ELASTINA, COLÁGENO), com o mesmo teclado.
 
 ### `anotacao` — legenda manuscrita escrita à mão (2026-09-03)
 

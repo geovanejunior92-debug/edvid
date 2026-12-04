@@ -839,9 +839,11 @@ const ContadorEl: React.FC<{g: GContador}> = ({g}) => {
     return (
       <AbsoluteFill style={{justifyContent: 'flex-start', alignItems: 'center', paddingTop: (g.y ?? 0.085) * 1920, pointerEvents: 'none'}}>
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: w.exit}}>
-          <span style={{fontFamily: fam, fontWeight: round ? 600 : 700, fontSize: size * 0.8, letterSpacing: round ? 2 : 4, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre', textShadow: shadow, transform: `scale(${pop})`}}>
-            {g.label} {g.current} de {g.total}
-          </span>
+          {g.label ? (
+            <span style={{fontFamily: fam, fontWeight: round ? 600 : 700, fontSize: size * 0.8, letterSpacing: round ? 2 : 4, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre', textShadow: shadow, transform: `scale(${pop})`}}>
+              {g.label} {g.current} de {g.total}
+            </span>
+          ) : null /* label vazio: só a palavra digitada (sem "N de M") */}
           {name ? (
             <span style={{fontFamily: fam, fontWeight: round ? 700 : 800, fontSize: size * 1.5, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre', textShadow: shadow, minHeight: size * 1.8}}>
               {name.slice(0, typed)}<span style={{opacity: cursorOn ? 1 : 0}}>_</span>
