@@ -969,6 +969,13 @@ um pulo de escala. Começa na fala do item 1 e vai até o fim do último item. P
 escura com borda na cor de destaque, número na cor de destaque e bolinhas que
 acendem. Em tela dividida fica por cima da faixa de cima, abaixo da barra do Reels.
 
+**Estilo `texto` (2026-12-04, pedido dele: "somente o texto").** `style:"texto"` tira
+pílula e bolinhas; `font:"arredondada"` (Fredoka 700 com sombra projetada, a referência
+dele) ou `"mono"` (JetBrains Mono). `name` + `typeAt` (segundo absoluto) + `cps` digitam
+o nome do item letra a letra com cursor, na hora em que ele fala o nome. O som do teclado
+vai em `sfxCues` (ex.: `typing_DaOKXFBx31n_04.5.wav` da biblioteca, 1,2 s → `cps =
+letras/1,1`). Não pôr pop/ding na troca: ele reprovou som "que não tem nada a ver".
+
 ### `anotacao` — legenda manuscrita escrita à mão (2026-09-03)
 
 Estilo pedido a partir de uma referência: em vez de legendar palavra a palavra,

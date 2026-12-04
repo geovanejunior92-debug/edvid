@@ -49,6 +49,8 @@ import {measureText} from '@remotion/layout-utils';
 // Opção `font: 'bloco'` da capa (2026-10-07): Montserrat 900 em CAIXA ALTA
 // com contorno preto grosso — o texto de capa "A MAIORIA FAZ ISSO" da 2ª referência.
 import {loadFont as loadMontserrat} from '@remotion/google-fonts/Montserrat';
+import {loadFont as loadJetMono} from '@remotion/google-fonts/JetBrainsMono';
+import {loadFont as loadFredoka} from '@remotion/google-fonts/Fredoka';
 // DynamicVideo = o wrapper de câmera do template (zoom por corte + push-in +
 // tracking). BehindVideos usa ele para o matte da pessoa herdar exatamente a
 // mesma câmera do vídeo-base.
@@ -63,6 +65,11 @@ import captionsSplitData from '../public/captions_split.json';
 // 300/800 added 2026-08-15 for TitleCards (Light connectors / ExtraBold key
 // words) — the other worked examples below only ever needed 400/600/900.
 const {fontFamily} = loadFont('normal', {weights: ['300', '400', '600', '800', '900']});
+// Contador "texto" (2026-12-04): letra de teclado para o nome digitado.
+const {fontFamily: monoFamily} = loadJetMono('normal', {weights: ['700', '800']});
+// Contador "texto" com font:'arredondada' (2026-12-04, referência dele: letra redonda
+// grossa branca com sombra projetada, tipo "Efeitos Sonoros Virais").
+const {fontFamily: roundFamily} = loadFredoka('normal', {weights: ['600', '700']});
 // Script accent face for TitleCards' anchor word (see "premium editorial"
 // style, 2026-08-15) — a flowing cursive, NOT Playfair-italic (that's an
 // elegant serif italic already used elsewhere, a different, more formal
@@ -295,7 +302,11 @@ type GCapa = GraphicBase & {kind: 'capa'; lines: string[]; size?: number; y?: nu
 // Contador fixo (2026-12-03, pedido dele): "NUTRIENTE 1 DE 3" no alto da tela,
 // atualizado a cada item, para prender quem quer saber quanto falta. Um gráfico
 // por número, colados (end de um = start do próximo): a troca faz um pulo.
-type GContador = GraphicBase & {kind: 'contador'; label: string; current: number; total: number; y?: number};
+// estilo 'texto' (2026-12-04, pedido dele): sem balão nem bolinhas, só o texto em
+// fonte de teclado; `name` é digitado letra a letra a partir de `typeAt` (segundo
+// absoluto do vídeo) a `cps` letras/s, com cursor. O som do teclado vai em sfxCues.
+type GContador = GraphicBase & {kind: 'contador'; label: string; current: number; total: number; y?: number;
+  style?: 'pilula' | 'texto'; font?: 'mono' | 'arredondada'; name?: string; typeAt?: number; cps?: number; size?: number};
 type Graphic = GLowerThird | GStat | GList | GCompare | GQuote | GProgress | GCallout | GAnotacao | GCapa | GContador;
 
 // Contagens de quadros a 30fps; F() converte para o fps real (ver fps.ts).
@@ -813,6 +824,33 @@ const ContadorEl: React.FC<{g: GContador}> = ({g}) => {
   const accent = gAccent(g.accent ?? '#E11D2E');
   // pulo na troca: 1,18 → 1 em ~0,25 s
   const pop = interpolate(w.local, [0, w.F(4), w.F(8)], [0.82, 1.14, 1], {extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+  if (g.style === 'texto') {
+    const size = g.size ?? 40;
+    const round = g.font === 'arredondada';
+    const fam = round ? roundFamily : monoFamily;
+    const shadow = round
+      ? '0 5px 0 rgba(40,20,10,0.55), 0 8px 16px rgba(0,0,0,0.6)'
+      : '0 2px 4px rgba(0,0,0,0.85), 0 0 14px rgba(0,0,0,0.55)';
+    const tNow = g.start + w.local / w.fps;
+    const name = g.name ?? '';
+    const typed = g.typeAt == null ? name.length : Math.max(0, Math.min(name.length, Math.floor((tNow - g.typeAt) * (g.cps ?? 14))));
+    const typing = g.typeAt != null && tNow >= g.typeAt && typed < name.length;
+    const cursorOn = (typing || (g.typeAt != null && tNow >= g.typeAt && tNow < g.typeAt + name.length / (g.cps ?? 14) + 0.8)) && Math.floor(tNow * 2.5) % 2 === 0;
+    return (
+      <AbsoluteFill style={{justifyContent: 'flex-start', alignItems: 'center', paddingTop: (g.y ?? 0.085) * 1920, pointerEvents: 'none'}}>
+        <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: w.exit}}>
+          <span style={{fontFamily: fam, fontWeight: round ? 600 : 700, fontSize: size * 0.8, letterSpacing: round ? 2 : 4, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre', textShadow: shadow, transform: `scale(${pop})`}}>
+            {g.label} {g.current} de {g.total}
+          </span>
+          {name ? (
+            <span style={{fontFamily: fam, fontWeight: round ? 700 : 800, fontSize: size * 1.5, color: '#fff', textTransform: 'uppercase', whiteSpace: 'pre', textShadow: shadow, minHeight: size * 1.8}}>
+              {name.slice(0, typed)}<span style={{opacity: cursorOn ? 1 : 0}}>_</span>
+            </span>
+          ) : null}
+        </div>
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill style={{justifyContent: 'flex-start', alignItems: 'center', paddingTop: (g.y ?? 0.085) * 1920, pointerEvents: 'none'}}>
       <div
