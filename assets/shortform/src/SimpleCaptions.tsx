@@ -264,6 +264,11 @@ function splitTwo(words: Word[], V: Variant): Word[][] {
 // cards can't drift out of sync with what silences the caption under them.
 const TITLE_CARDS = ((editData as any).titleCards ?? []) as {start: number; end: number}[];
 
+// captions.staticBottom (2026-12-04): altura opcional da faixa dos estilos
+// estáticos. Sem ela vale o bottom do estilo (430). Criada porque a 430 a
+// legenda cobria a boca dele na tela dividida (série r07qxo, vídeos 01–02).
+const STATIC_BOTTOM = (editData as any).captions?.staticBottom as number | undefined;
+
 export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
@@ -289,7 +294,7 @@ export const SimpleCaptions: React.FC<{variant: string}> = ({variant}) => {
       style={
         V.center
           ? {justifyContent: 'center', alignItems: 'center'}
-          : {justifyContent: 'flex-end', alignItems: 'center', paddingBottom: V.bottom}
+          : {justifyContent: 'flex-end', alignItems: 'center', paddingBottom: STATIC_BOTTOM ?? V.bottom}
       }
     >
       <div

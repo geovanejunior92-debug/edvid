@@ -292,6 +292,10 @@ backwards on every long word.
   windows. A static style keeps the last cue up to 1s after its last word —
   if the outro follows the speech directly, append an empty word at
   `outro.startSec` to `captions.json` or the caption bleeds onto the blue card.
+- **`captions.staticBottom`** (2026-12-04, opcional) — move a faixa de qualquer
+  estilo estático (`discreta`, `simples`…) sem mexer no estilo; `paddingBottom`
+  NÃO vale para eles. Sem a chave, 430. Na tela dividida com o rosto alto
+  (focusY ~540), 430 cai na boca: use ~250 (legenda abaixo do queixo).
 - **The horizontal squeeze changes the line grouping** (narrower glyphs → more
   words fit); the vertical one does not (grouping is measured on width). Worth
   knowing before "just squashing it a bit".
