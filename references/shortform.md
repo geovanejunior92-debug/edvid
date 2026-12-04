@@ -365,6 +365,12 @@ languages it falls back to length heuristics. Com o selo fixo no rodapé (`width
 400`, `bottom 22`), o par que deixou a legenda longe dele foi `stackedOffsetY 0.27`
 + `fontScale 0.86`.
 
+**`captions.stackedLook: "referencia"`** (2026-12-04, vídeos da Dra. Isabelly no estilo
+da referência r07qxo): troca a mistura de fontes do stacked por branco puro com brilho
+suave — linha 0 e 3 em Archivo Black (largo e pesado), linha 1 Poppins regular, linha 2
+Poppins light itálico —, cada linha deslocada para um lado (`LINE_SHIFT`), palavra solo
+em Archivo Black e sem o risco de lápis. Sem o campo, o stacked continua como antes.
+
 A solo word also needs DURATION, not just weight — a word spoken in under
 `MIN_SOLO_MS` (340ms) renders as a one-frame flash and reads as a glitch, so the
 director folds it into a neighbouring stack instead. Fast connective speech hits

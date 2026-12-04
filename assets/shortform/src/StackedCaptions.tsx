@@ -28,6 +28,7 @@ import {
 import {useF} from './fps';
 import {loadFont as loadPoppins} from '@remotion/google-fonts/Poppins';
 import {loadFont as loadPlayfair} from '@remotion/google-fonts/PlayfairDisplay';
+import {loadFont as loadArchivoBlack} from '@remotion/google-fonts/ArchivoBlack';
 import cues from '../public/caption-cues.json';
 import editData from '../public/edit-data.json';
 import {PencilOutline} from './PencilOutline';
@@ -38,6 +39,16 @@ const POPPINS = poppins.fontFamily;
 const playfair = loadPlayfair('italic', {weights: ['700', '900']});
 loadPlayfair('normal', {weights: ['700', '900']});
 const PLAYFAIR = playfair.fontFamily;
+loadPoppins('italic', {weights: ['300', '400']});
+loadPoppins('normal', {weights: ['300']});
+const ARCHIVO = loadArchivoBlack().fontFamily;
+
+// `captions.stackedLook: "referencia"` (2026-12-04, referência @r07qxo da Dra.
+// Isabelly): tudo branco sólido com brilho suave, destaque em itálico Poppins
+// FINO (não a serifada colorida), negrito largo e pesado (Archivo Black, em pé),
+// linhas deslocadas para os lados e sem o círculo a lápis. Sem o campo, nada muda.
+const LOOK_REF = ((editData as {captions?: {stackedLook?: string}}).captions ?? {}).stackedLook === 'referencia';
+const LINE_SHIFT = [-0.07, 0.06, -0.03, 0.08]; // fração da largura, por linha
 
 // The serif-italic accent line. Orange is the ORIGINAL look and stays the
 // default, but the colour is data-driven (`captions.accent` in edit-data.json)
@@ -58,15 +69,25 @@ const WHITE_GRAD: React.CSSProperties = {
 };
 // 0=bold-italic, 1=regular(small), 2=serif-accent (orange by default,
 // `captions.accent` overrides — white on the reference look), 3=bold
-const LINE_STYLES: React.CSSProperties[] = [
-  {fontFamily: POPPINS, fontWeight: 900, fontStyle: 'italic', ...WHITE_GRAD},
-  {fontFamily: POPPINS, fontWeight: 400, fontStyle: 'normal', ...WHITE_GRAD},
-  {fontFamily: PLAYFAIR, fontWeight: 900, fontStyle: 'italic', color: SERIF_ACCENT},
-  {fontFamily: POPPINS, fontWeight: 800, fontStyle: 'normal', ...WHITE_GRAD},
-];
-const SHADOW = 'drop-shadow(0 5px 9px rgba(0,0,0,0.5))';
-const SHADOW_STRONG =
-  'drop-shadow(0 5px 10px rgba(0,0,0,0.55)) drop-shadow(0 2px 3px rgba(0,0,0,0.55))';
+const LINE_STYLES: React.CSSProperties[] = LOOK_REF
+  ? [
+      {fontFamily: ARCHIVO, fontWeight: 400, fontStyle: 'normal', color: '#ffffff'},
+      {fontFamily: POPPINS, fontWeight: 400, fontStyle: 'normal', color: '#ffffff'},
+      {fontFamily: POPPINS, fontWeight: 300, fontStyle: 'italic', color: '#ffffff'},
+      {fontFamily: ARCHIVO, fontWeight: 400, fontStyle: 'normal', color: '#ffffff'},
+    ]
+  : [
+      {fontFamily: POPPINS, fontWeight: 900, fontStyle: 'italic', ...WHITE_GRAD},
+      {fontFamily: POPPINS, fontWeight: 400, fontStyle: 'normal', ...WHITE_GRAD},
+      {fontFamily: PLAYFAIR, fontWeight: 900, fontStyle: 'italic', color: SERIF_ACCENT},
+      {fontFamily: POPPINS, fontWeight: 800, fontStyle: 'normal', ...WHITE_GRAD},
+    ];
+const SHADOW = LOOK_REF
+  ? 'drop-shadow(0 0 10px rgba(0,0,0,0.45)) drop-shadow(0 2px 3px rgba(0,0,0,0.4))'
+  : 'drop-shadow(0 5px 9px rgba(0,0,0,0.5))';
+const SHADOW_STRONG = LOOK_REF
+  ? SHADOW
+  : 'drop-shadow(0 5px 10px rgba(0,0,0,0.55)) drop-shadow(0 2px 3px rgba(0,0,0,0.55))';
 
 const easeOut = Easing.bezier(0.16, 1, 0.3, 1);
 const stripPunct = (t: string) => t.replace(/[.,!?;:…"'-]/g, '');
@@ -166,8 +187,9 @@ const Cue: React.FC<{cue: CueData; cueDurationFrames: number}> = ({cue, cueDurat
           const styleIdx = cue.lineStyles?.[li] ?? (li + cue.styleOffset) % LINE_STYLES.length;
           const ls = LINE_STYLES[styleIdx];
           const lineText = line.map((w) => w.text).join(' ');
-          let size = fitFont(lineText, 86, avail / scale, 0.58);
-          if (styleIdx === 1) size = Math.round(size * 0.72);
+          const wide = LOOK_REF && (styleIdx === 0 || styleIdx === 3);
+          let size = fitFont(lineText, wide ? 74 : 86, avail / scale, wide ? 0.74 : 0.58);
+          if (styleIdx === 1) size = Math.round(size * (LOOK_REF ? 0.8 : 0.72));
           if (styleIdx === 2) size = Math.round(size * 0.95);
           if (cue.lineEmph?.[li]) size = Math.round(size * 1.12);
           if (cue.lineBoost?.[li]) size = Math.round(size * 1.35);
@@ -176,10 +198,11 @@ const Cue: React.FC<{cue: CueData; cueDurationFrames: number}> = ({cue, cueDurat
               key={li}
               style={{
                 fontSize: size * scale,
-                letterSpacing: -1.5,
+                letterSpacing: LOOK_REF ? (wide ? 0 : -0.5) : -1.5,
                 lineHeight: 1.12,
-                marginTop: li === 0 ? 0 : '-0.34em',
+                marginTop: li === 0 ? 0 : LOOK_REF ? '-0.12em' : '-0.34em',
                 whiteSpace: 'pre',
+                translate: LOOK_REF && cue.lines.length > 1 ? `${LINE_SHIFT[li % LINE_SHIFT.length] * width}px 0px` : undefined,
               }}
             >
               {line.map((w, wi) => {
@@ -205,18 +228,18 @@ const Cue: React.FC<{cue: CueData; cueDurationFrames: number}> = ({cue, cueDurat
         })}
       </div>
     );
-  } else if (cue.preset === 'SOLO_BIG') {
+  } else if (cue.preset === 'SOLO_BIG' || (LOOK_REF && cue.preset === 'SOLO_OUTLINE')) {
     const w = cue.lines[0][0];
     const a = wordAnim(w, false);
     inner = (
       <div
         style={{
-          ...WHITE_GRAD,
-          fontFamily: POPPINS,
-          fontWeight: 900,
-          fontStyle: 'italic',
-          fontSize: fitFont(w.text, 150, avail / scale, 0.6) * scale,
-          letterSpacing: -3,
+          ...(LOOK_REF ? {color: '#ffffff'} : WHITE_GRAD),
+          fontFamily: LOOK_REF ? ARCHIVO : POPPINS,
+          fontWeight: LOOK_REF ? 400 : 900,
+          fontStyle: LOOK_REF ? 'normal' : 'italic',
+          fontSize: (LOOK_REF ? fitFont(w.text, 104, avail / scale, 0.76) : fitFont(w.text, 150, avail / scale, 0.6)) * scale,
+          letterSpacing: LOOK_REF ? 0 : -3,
           lineHeight: 1.12,
           padding: '0 0.14em',
           opacity: a.opacity,
@@ -282,7 +305,7 @@ export const StackedCaptions: React.FC = () => {
         const dur = Math.max(F(2), Math.min(end, durationInFrames) - from);
         if (dur <= 0) return null;
         const isSolo = cue.preset === 'SOLO_BIG' || cue.preset === 'SOLO_OUTLINE';
-        const isCircled = cue.preset === 'SOLO_OUTLINE';
+        const isCircled = cue.preset === 'SOLO_OUTLINE' && !LOOK_REF;
         return (
           <Sequence key={cue.i} from={from} durationInFrames={dur} layout="none">
             <Cue cue={cue} cueDurationFrames={dur} />
