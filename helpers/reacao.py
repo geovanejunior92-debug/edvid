@@ -531,16 +531,16 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     # abertura em escala 1: a capa original continua alinhada com a imagem de baixo dela
     if corte:  # imagem parada: um quadro da capa do conteúdo
         ti = job.get("imagem_t", job["intro_fim"] / 2)
-        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:0,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
                  f"fps={FPS},tpad=stop_mode=clone:stop_duration={d_a:.3f},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     else:
-        f.append(f"[{i_p}:v]crop=iw:iw*711/720:0:0,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
                  f"setpts=PTS*{d_a / job['intro_fim']:.5f},fps={FPS},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     # tela_cheia (pedido de 2026-11-19): trechos em segundos do conteúdo já cortado em que a pessoa
     # do conteúdo não aparece (b-roll). Neles o conteúdo ocupa a tela inteira até a pessoa voltar.
     cheia = [(float(a), float(b)) for a, b in job.get("tela_cheia", []) if b > T + 0.05]
     f.append(f"[{i_c}:v]split={3 if cheia else 2}[cc1][cc2]" + ("[cc3]" if cheia else ""))
-    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:0,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
+    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
     f.append("[t1i][t1c]concat=n=2:v=1:a=0,format=yuva420p[t1a]")
     f.append(f"[{i_m}:v]format=gray,split=2[mm1][mm2]")
     f.append(f"[mm1]trim=duration={D:.3f},setpts=PTS-STARTPTS[m1]")
