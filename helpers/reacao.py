@@ -153,6 +153,9 @@ def mascara_area(fr: np.ndarray, area: dict):
     for i in range(1, n):
         if st[i, cv2.CC_STAT_AREA] >= 250:
             m[lab == i] = 1
+    if area.get("fechar"):  # letras escuras sobre faixa colorida: tapa os furos das letras
+        k = int(area["fechar"]) if area["fechar"] is not True else 15
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))) & janela.astype(np.uint8)
     return med, m
 
 
