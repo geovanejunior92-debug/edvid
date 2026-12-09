@@ -17,7 +17,7 @@ O que o código mede (tudo local, sem chave de API):
     < 2 parado, < 8 leve, acima disso movimento.
   - energia do áudio: ebur128 do ffmpeg (integrado, LRA, pico, curva por
     segundo, média por plano, gancho contra o resto).
-  - fala: transcribe.py (WhisperX, com cache) + gancho/ritmo/fechamento do
+  - fala: mlx_transcribe.py (GPU; reserva: transcribe.py/WhisperX) + gancho/ritmo/fechamento do
     retention.py.
 
 O que o código NÃO mede fica em `para_o_agente`, vazio: técnica do gancho,
@@ -284,8 +284,19 @@ def audio_energy(video: Path, shots: list[dict], has_audio: bool) -> dict:
 
 def speech(video: Path, work: Path, language: str | None) -> dict | None:
     import retention
-    from transcribe import transcribe_one
-    path = transcribe_one(video, work, language=language, verbose=False)
+    # Referencia so precisa LER a fala: mlx-whisper na GPU (~4x tempo real),
+    # com o WhisperX como reserva se o mlx_whisper nao estiver instalado.
+    path = None
+    try:
+        import mlx_transcribe
+        dados = mlx_transcribe.transcrever(video, language)
+        path = work / "transcripts" / f"{video.stem}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    except (SystemExit, Exception) as erro:  # noqa: BLE001
+        print(f"mlx indisponivel ({erro}); usando WhisperX", file=sys.stderr)
+        from transcribe import transcribe_one
+        path = transcribe_one(video, work, language=language, verbose=False)
     words = retention.load_words(path)
     if not words:
         return {"transcript": str(path), "palavras": 0}
