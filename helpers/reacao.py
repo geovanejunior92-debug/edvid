@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -381,6 +382,11 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     L = duracao(limpo)
 
     checar_abertura(job)
+    if not job.get("capa_texto") and not job.get("capa_original"):
+        # Regra dele (13/12/2026): todo vídeo do Formato 3 leva o texto de capa no cartão de aspas
+        # (balão verde-menta). `"capa_original": true` volta à capa extraída, só a pedido.
+        sys.exit("ERRO: job sem capa_texto. Todo vídeo do Formato 3 leva o cartão de aspas verde "
+                 "(regra de 13/12/2026); use \"capa_original\": true só se ele pedir a capa do criador.")
     pal, base = [], 0.0
     for a, b in fica:
         pal += [(x - a + base, y - a + base, w) for x, y, w in job["palavras"] if a - 0.05 <= x and x < b]

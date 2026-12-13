@@ -64,6 +64,8 @@ Pedido do Dr. Geovane: a abertura mostra uma IMAGEM parada do conteúdo em cima,
 
 ## Cartão de aspas desenhado (2026-11-16)
 
+**Obrigatório em todo vídeo (13/12/2026, pedido dele):** o conteúdo de cima sempre leva o texto de capa no cartão de aspas com o balão verde, venha o conteúdo montado ou não. Todo job tem `capa_texto`; o `reacao.py` recusa o job sem ele. A capa original do criador só volta com `"capa_original": true`, a pedido. O texto segue as regras da capa (curto, sem inventar, fiel ao assunto do vídeo).
+
 Quando o conteúdo já vem montado por outro reator, a capa dele fica em cima do reator que se mexe e o extrator perde linhas (no lote 4 a última linha sumiu atrás da cabeça). Nesse caso use `capa_texto` no job: o `reacao.py` desenha o cartão no padrão aprovado (balão verde-menta 100,203,165 com aspas brancas, Montserrat ExtraBold em caixa alta, aspas retas, faixas brancas), com a última faixa em `capa_base` (4K, padrão 2050, em cima da linha divisória). Se o conteúdo tiver legenda própria logo abaixo, suba o cartão (`capa_base` ~1720). Use também `intro_fim = ini + 0.6` e `imagem_t = ini + 0.35`, para a imagem parada da abertura vir do conteúdo já sem o cartão do outro reator. Conteúdo com legenda própria: `sem_legenda: true`, senão a legenda sai dobrada.
 
 ## Vídeo dele mesmo como conteúdo e tela cheia (2026-11-19)
