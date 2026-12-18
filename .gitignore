@@ -78,3 +78,6 @@ recovered/
 .venv
 graphify-out/
 .superpowers/
+
+# Estado de sessão do oh-my-claudecode (local, nunca no repo público)
+.omc/

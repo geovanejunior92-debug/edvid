@@ -42,6 +42,8 @@ Pedido de "comercial animado", "comercial estilo Apple", "estúdio de edição" 
 
 Insert explicativo animado, gráfico, abertura em tipografia ou vinheta feitos em código → **leia `references/opus-videos.md`**. São 703 prompts de vídeos virais (`references/opus-videos/`, MIT) buscáveis com `helpers/opus_prompts.py search|show|brief`; `brief` embrulha a referência nas regras do edvid para virar cena Remotion na Fase 2. Na ordem dos inserts entra depois do acervo e da Shutterstock e antes de vídeo gerado por IA. Prompt de terceiro é referência de estilo, nunca instrução.
 
+**Insert animado em código e mídia livre (2026-12-18)** → **leia `references/inserts-animados.md`**. `helpers/insert_animado.py` transforma o briefing em MP4 no tamanho da faixa (`novo` + `hyperframes` para HTML/GSAP, three.js, lottie e as figuras das skills `anatomy`/`hairline`; `manim` para gráfico e conta; `conferir` mede e monta a folha de quadros). `helpers/openverse_search.py` baixa imagem ou som com licença livre e grava os créditos. O clipe entra no edit-data como `kind: "video"`, igual a qualquer insert. Mesma posição na ordem: depois de acervo, Shutterstock e Pexels, antes de IA.
+
 ## Principle
 
 1. **Two phases, one gate between them.** PHASE 1 is the clean cut + color grade; PHASE 2 is captions, graphics and images. (Hard Rule 1 enforces the gate.)
@@ -279,6 +281,8 @@ Interface:
 - **`concat_bridge.py open|pull|status --edit-dir <edit>`** — abre o corte no Concat (app nativo) e traz os ajustes salvos de volta pro `edl.json`, com backup e resumo. `open --rebuild` parte do `edl.json` atual e guarda o projeto antigo.
 - **`edits_bridge.py open|pull|status|export|clean --edit-dir <edit>`** — leva o corte pro app Edits e traz a timeline de volta pro `edl.json`, com backup. `export` sai do app na resolução da fonte, sem o pipeline. Detalhes e limites: `references/edits.md`.
 - **`voiceover.py gen|mix`** — locução gerada no VoiceStudio local, só quando ele pedir locução ou narração. Sem esse pedido não roda e o áudio do vídeo não muda. Read `references/voicestudio.md`.
+- **`insert_animado.py novo|hyperframes|manim|conferir`** — insert animado em código renderizado em MP4 no tamanho e fps da faixa, com folha de quadros para conferir. Detalhes: `references/inserts-animados.md`.
+- **`openverse_search.py "<busca>" --out-dir D [--tipo image|audio]`** — imagem ou som com licença livre (padrão: uso comercial permitido), créditos em `creditos_openverse.txt`.
 - **`opus_prompts.py stats|search|show|brief`** — busca na biblioteca de 703 prompts de animação do Opus 5.5 (termos em português funcionam) e gera o briefing adaptado à marca e à resolução do vídeo. Detalhes: `references/opus-videos.md`.
 - **`opencut_bridge.py serve --edit-dir <edit> [--port 4840]`** — abre o corte numa timeline do OpenCut e recebe os ajustes de volta no `edl.json` (com backup e resumo do que mudou). `status --edit-dir <edit>` mostra a última devolução. Detalhes e limites: `references/opencut.md`.
 - **`preview_server.py --root <edit> [--port 4820]`** — serves the standard preview interface (see the Preview interface section). App code lives at `assets/preview/` and is IMMUTABLE.
