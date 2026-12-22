@@ -115,6 +115,41 @@ def conteudo_limpo(arq: str, fica, destino: str) -> None:
                     "-c:a", "aac", "-b:a", "256k", destino], check=True)
 
 
+def estender(y_max: float, fim: int, largura: int, altura: int) -> str:
+    """Conteúdo mais curto que o painel: repete a última linha até o fim da dissolução.
+
+    Sem isso a dissolução era espremida (ou, com `trechos`, terminava em preto). A parte repetida
+    só aparece já quase transparente. Devolve o filtro, com vírgula no fim, ou vazio.
+    """
+    falta = int(np.ceil((y_max + fim / 3) * largura / 720 - altura / 1))
+    if falta <= 0:
+        return ""
+    falta += falta % 2 + (altura % 2)
+    return f"pad=iw:ih+{falta}:0:0,fillborders=left=0:right=0:top=0:bottom={falta}:mode=smear,"
+
+
+def descer(d: int) -> str:
+    """Desce a pessoa `d` pixels. O vão de cima repete a primeira linha do take, em vez de preto:
+    com a cabeça muito no alto, o preto aparecia como linha reta por trás da dissolução."""
+    d = max(0, int(d)) // 2 * 2
+    if not d:
+        return "null"
+    return f"crop={W}:{H - d}:0:0,pad={W}:{H}:0:{d}:black,fillborders=left=0:right=0:top={d}:bottom=0:mode=smear"
+
+
+def limitar_abertura(mold: dict) -> dict:
+    """Na abertura, a dissolução não pode descer pelo rosto de baixo.
+
+    Jobs do lote18 traziam fade_fim 2910 com a cabeça em 2300: o corte na linha 2132 escondia o erro.
+    Com a dissolução inteira, o conteúdo cobriria a testa e os olhos.
+    """
+    m = dict(mold)
+    teto = m.get("topo_cabeca", TOPO_CABECA) + 260
+    if m.get("fade_fim", FADE_FIM) > teto:
+        m["fade_fim"] = max(teto, m.get("fade_ini", FADE_INI) + 300)
+    return m
+
+
 def altura_painel(fade_fim: int, y: float, largura: int, altura: int) -> int:
     """Altura (em 4K) da faixa do conteúdo: precisa ir até o fim da dissolução.
 
@@ -450,9 +485,20 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     masc, capa = f"{tmp}/mascara.png", f"{tmp}/capa.png"
     # moldura: conteúdo em que a pessoa anda pela largura toda não pode levar zoom.
     # Mostra a largura inteira e termina a dissolução antes de vazar o outro reator.
-    mold = job.get("moldura") or {}
+    if job.get("moldura") in (None, "auto"):   # sem moldura calibrada, calcula por cena (rosto e legenda)
+        import enquadrar
+        auto = enquadrar.analisar(arq, ini, fim, [tuple(c) for c in job.get("cortes", [])])
+        job["moldura"] = auto["moldura"]
+        for o in auto["olhar"][:8]:
+            print(f"OLHAR enquadramento em {o['t']}s do conteúdo: nada coube bem", file=sys.stderr)
+    mold = limitar_abertura(job["moldura"])
     lw, lh = tamanho(limpo)
-    alt = altura_painel(mold.get("fade_fim", FADE_FIM), mold.get("y", 0), lw, lh)
+    y_max = max([mold.get("y", 0)] + [x["y"] for x in mold.get("trechos") or []])
+    fim_max = max([mold.get("fade_fim", FADE_FIM)] + [x["fade_ini"] + mold.get("fade_largura", FADE_FIM - FADE_INI)
+                                                      for x in mold.get("trechos") or []])
+    ext = estender(y_max, fim_max, lw, lh)
+    falta = int(re.search(r"ih\+(\d+)", ext).group(1)) if ext else 0
+    alt = altura_painel(mold.get("fade_fim", FADE_FIM), mold.get("y", 0), lw, lh + falta)
     mascara(masc, mold.get("fade_ini", FADE_INI), mold.get("fade_fim", FADE_FIM), alt)
     leg_y = mold.get("leg_y", LEG_Y)
     if job.get("capa_texto"):  # cartão desenhado no padrão aprovado, no lugar do extraído
@@ -558,28 +604,30 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     # na abertura, a pessoa desce o que for preciso para a capa não cobrir os olhos
     d_ab = max(mold.get("topo_cabeca", TOPO_CABECA) - ent["topo_cabelo"], base_capa - 260 - ent["topo_cabelo"])
     f.append(f"[{ult}]split=2[ba][bm]")
-    f.append(f"[ba]trim=0:{D:.3f},setpts=PTS-STARTPTS,crop={W}:{H - d_ab}:0:0,pad={W}:{H}:0:{d_ab}:black[f1]")
+    f.append(f"[ba]trim=0:{D:.3f},setpts=PTS-STARTPTS,{descer(d_ab)}[f1]")
     if trechos:
         cab = cab_ouv
-        y_eu = expr_rampa(trechos, "fade_ini", T, fw - mold.get("eu_folga", 132) - cab)  # folga maior: a cabeça entra mais na transparência
-        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS[bmt]")
+        vao = max(0, fw - mold.get("eu_folga", 132) - cab + 8) // 2 * 2   # take que começaria abaixo da dissolução
+        cima = f",pad={W}:ih+{vao}:0:{vao}:black,fillborders=left=0:right=0:top={vao}:bottom=0:mode=smear" if vao else ""
+        y_eu = expr_rampa(trechos, "fade_ini", T, fw - mold.get("eu_folga", 132) - cab - vao)  # folga maior: a cabeça entra mais na transparência
+        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS{cima}[bmt]")
         f.append(f"color=black:s={W}x{H}:r={FPS}:d={L - T + 1:.3f},format=yuv420p[bgm]")
         f.append(f"[bgm][bmt]overlay=0:'{y_eu}':shortest=1,format=yuv420p[f2]")
     else:
-        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS,crop={W}:{H - d_int}:0:0,pad={W}:{H}:0:{d_int}:black[f2]")
+        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS,{descer(d_int)}[f2]")
     # abertura em escala 1: a capa original continua alinhada com a imagem de baixo dela
     if corte:  # imagem parada: um quadro da capa do conteúdo
         ti = job.get("imagem_t", job["intro_fim"] / 2)
-        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,{ext}crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
                  f"fps={FPS},tpad=stop_mode=clone:stop_duration={d_a:.3f},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     else:
-        f.append(f"[{i_p}:v]crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]{ext}crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
                  f"setpts=PTS*{d_a / job['intro_fim']:.5f},fps={FPS},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     # tela_cheia (pedido de 2026-11-19): trechos em segundos do conteúdo já cortado em que a pessoa
     # do conteúdo não aparece (b-roll). Neles o conteúdo ocupa a tela inteira até a pessoa voltar.
     cheia = [(float(a), float(b)) for a, b in job.get("tela_cheia", []) if b > T + 0.05]
     f.append(f"[{i_c}:v]split={3 if cheia else 2}[cc1][cc2]" + ("[cc3]" if cheia else ""))
-    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
+    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,{ext}crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
     f.append("[t1i][t1c]concat=n=2:v=1:a=0,format=yuva420p[t1a]")
     f.append(f"[{i_m}:v]format=gray,split=2[mm1][mm2]")
     f.append(f"[mm1]trim=duration={D:.3f},setpts=PTS-STARTPTS[m1]")
@@ -598,11 +646,11 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     f.append(f"[c1k][id1]overlay=0:{ID_Y}:eof_action=pass,format=yuv420p[p1]")
     # meio: recorte acima da legenda antiga e do que vaza do outro reator
     # sem zoom (pedido de 2026-11-09): largura inteira, só desce o recorte com moldura.y
-    recorte = f"crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720"
+    recorte = f"{ext}crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720"
     if trechos:
         y_cont = "3*(" + expr_degrau(trechos, "y", T) + ")"
         fi = expr_rampa(trechos, "fade_ini", T)
-        f.append(f"[cc2]trim={T:.3f}:{L:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS},"
+        f.append(f"[cc2]trim={T:.3f}:{L:.3f},setpts=PTS-STARTPTS,{ext}scale={W}:-2:flags=lanczos,setsar=1,fps={FPS},"
                  f"pad={W}:{2 * H}:0:0:black,crop={W}:{H}:0:'{y_cont}',format=yuva420p[t2a]")
         f.append(f"[mm2]nullsink")
         f.append(f"[{i_alta}:v]format=gray,trim=duration={L - T:.3f},setpts=PTS-STARTPTS,"
@@ -681,7 +729,20 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *inp, "-filter_complex", ";".join(f),
                     "-map", "[v]", "-map", "[a]", "-c:v", "hevc_videotoolbox", "-q:v", "68", "-tag:v", "hvc1",
                     "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", saida], check=True)
-    return {"saida": saida, "conteudo_s": round(L, 2), "total_s": round(duracao(saida), 2), "laco": segs, "dif_emenda": dif,
+    confere = None
+    if job.get("conferir", True):
+        try:
+            import split_check
+            # tela cheia e inserts não têm divisão: a conferência vale para o resto
+            confere = split_check.conferir(saida, d_a / VELOCIDADE, x / VELOCIDADE, mold, VELOCIDADE,
+                                           passo=max(1.0, L / 40),
+                                           pular=cheia + [(i["de"], i["ate"]) for i in ins])
+        except Exception as e:   # noqa: BLE001 — sem o leitor do macOS, o vídeo continua valendo
+            confere = {"erros": [], "avisos": [f"conferência não rodou: {e}"], "quadros": 0}
+        for k, v in (("ERRO", confere["erros"]), ("AVISO", confere["avisos"])):
+            for m in v:
+                print(f"{k} tela dividida: {m}", file=sys.stderr)
+    return {"saida": saida, "conferencia": confere, "conteudo_s": round(L, 2), "total_s": round(duracao(saida), 2), "laco": segs, "dif_emenda": dif,
             "fim_abertura": round(d_a / VELOCIDADE, 2), "clarao": round(x / VELOCIDADE, 2), "base_capa": base_capa, "capa_ate": round(D / VELOCIDADE, 2),
             "legendas": len(grupos), "efeitos": [round(t / VELOCIDADE, 2) for t in efx], "ganhos_db": [round(g_e, 1), round(g_c, 1), round(g_s, 1)]}
 

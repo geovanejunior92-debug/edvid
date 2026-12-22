@@ -236,6 +236,9 @@ the track reference you load after the gate. One of them is not optional:
   `preview_edits.json`). Mostra o aviso do `seam_check.py` e grava mesmo assim. Só
   mexe em `focusY`, nunca em `bandH` (preso ao clipe), e nunca no corte: só a Fase 2
   re-renderiza.
+- **`enquadrar.py <job.json> [--gravar]`** — Formato 3: calcula a moldura por cena para a boca e a legenda do conteúdo não caírem na dissolução. O `reacao.py` chama sozinho com `"moldura": "auto"`.
+- **`split_check.py <final.mp4> --ini a --fim b [--job job.json]`** — Formato 3: linha reta, legenda apagada, boca e rosto na dissolução, medidos no vídeo pronto. Roda no fim de todo `reacao.py`; exit 1 com linha reta.
+- **`vision_scan.py`** — rosto e texto queimado por quadro pelo Vision do macOS (local, sem rede; ~0,16 s por quadro, a primeira leitura do dia pode levar 1 min). Usado pelos dois acima e pelo `qc_final.py`, que avisa quando há texto em cima do rosto.
 - **`split_band.py <clipe…> [--frame-width N]`** — o `bandH` de cada clipe para
   a costura cair na borda inferior dele, que é o padrão de divisão do Formato 1
   generalizado para qualquer proporção. Avisa quando o valor sai do padrão (aí

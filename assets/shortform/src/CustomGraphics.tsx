@@ -1056,6 +1056,17 @@ const SEAM_BLEND = 100;
 // assim que o Formato 2 usa 192 com a arte em CIMA.
 const LAYOUT_BLEND: Record<'top' | 'bottom', number> = {top: SEAM_BLEND, bottom: 192};
 
+// Dissolução em curva suave (smoothstep), igual à do Formato 3. O degradê reto
+// muda de inclinação de repente nas duas pontas, e o olho lê isso como uma linha
+// fraca no começo e no fim da costura. Centro e largura não mudam.
+const easedStops = (from: number, to: number, rising: boolean): string =>
+  Array.from({length: 9}, (_, i) => {
+    const t = i / 8;
+    const e = t * t * (3 - 2 * t);
+    const a = rising ? e : 1 - e;
+    return `rgba(0,0,0,${a.toFixed(4)}) ${(from + (to - from) * t).toFixed(3)}%`;
+  }).join(', ');
+
 const SplitFrame: React.FC<{
   src: string;
   kind: 'image' | 'video';
@@ -1104,8 +1115,8 @@ const SplitFrame: React.FC<{
   const bandTop = layout === 'top' ? 0 : 1920 - bandWithBlend;
   const mask =
     layout === 'top'
-      ? `linear-gradient(180deg, #000 0%, #000 ${solidPct}%, transparent 100%)`
-      : `linear-gradient(180deg, transparent 0%, #000 ${blendPct}%, #000 100%)`;
+      ? `linear-gradient(180deg, #000 0%, ${easedStops(solidPct, 100, false)})`
+      : `linear-gradient(180deg, ${easedStops(0, blendPct, true)}, #000 100%)`;
 
   return (
     <AbsoluteFill style={{backgroundColor: '#0a0a0c'}}>

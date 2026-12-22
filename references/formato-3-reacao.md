@@ -48,6 +48,14 @@ O job traz `conteudo`, `ini`, `fim`, `intro_fim`, `cortes`, `capa` (`box` ou `re
 ## Estado
 Em uso: lote de 20 vídeos em 2026-11-08, com quadros de cada um revisados. Áudio medido, mas não ouvido por inteiro.
 
+## Enquadramento e conferência automáticos (2026-12-21)
+- **`"moldura": "auto"` no job (ou job sem moldura):** o `reacao.py` chama `enquadrar.py`, que lê rosto e legenda queimada com o Vision do macOS e escolhe, por cena, a posição em que a boca fica inteira e a legenda não cai na dissolução. Só desliza o recorte; quando não cabe, desce a divisão. Uma altura de divisão para o vídeo todo, mudança só em corte de cena. Conteúdo que já traz outro reator embaixo, ou emenda gravada, vira limite. Para ver ou gravar antes do render: `python helpers/enquadrar.py job.json [--gravar]`. Linha `OLHAR` = cena em que nada coube bem: conferir um quadro.
+- Moldura escrita à mão no job continua valendo e não é recalculada.
+- **Conferência no fim de todo render:** `split_check.py` lê o vídeo pronto e acusa linha reta (ERRO), legenda apagada, boca na dissolução e dissolução no rosto de baixo (AVISO). ERRO não vai para post. `"conferir": false` desliga. Em vídeo pronto: `python helpers/split_check.py final.mp4 --ini <fim da abertura> --fim <início da saída> --job job.json`.
+- Calibrado nos 111 vídeos do lote18: acha os 17 com linha conhecida e mais 11, entre eles os que tinham uma borda preta por trás da dissolução (cabeça muito no alto do take), corrigida no mesmo dia.
+- Conteúdo mais curto que o painel: a última linha é repetida até o fim da dissolução, em vez de espremê-la.
+- **Testado e descartado:** fusão em duas bandas (cor larga, detalhe estreito), a técnica de panorama. Nos quadros reais não mudou nada visível. O que estraga a tela dividida é onde a divisão cai, não a curva da fusão.
+
 ## Em lote
 - **Antes do primeiro render:** montar uma tira de quadros dos primeiros segundos de cada conteúdo e anotar no job onde o cartão do criador termina. A detecção automática já falhou e custou sete refações.
 - **Paralelismo:** usar `xargs -P 2` (ou outro número fixo). Contar com `jobs -r` no zsh roda em subshell, dá sempre zero e já abriu 36 renders juntos. Conferir nos primeiros segundos quantos `ffmpeg` subiram; ao cancelar, encerrar também os `ffmpeg` filhos.

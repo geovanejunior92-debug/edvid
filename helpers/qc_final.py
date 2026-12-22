@@ -306,6 +306,18 @@ def main() -> int:
         report["safe_zones"] = None
         warns.append("sem cut.mp4 ao lado: zona segura e duração não checadas")
 
+    try:
+        import vision_scan
+        lidos = vision_scan.ler(str(final), max(0.5, dur / 80))
+        rosto = vision_scan.texto_no_rosto(lidos)
+        report["text_on_face"] = [[round(t, 1), x] for t, x in rosto]
+        if len(rosto) >= 2:
+            warns.append(f"texto em cima do rosto em {len(rosto)} de {len(lidos)} quadros: "
+                         + ", ".join(f"{t:.1f}s {x!r}" for t, x in rosto[:3]))
+    except Exception as e:  # noqa: BLE001 — sem o leitor do macOS o resto do QC continua valendo
+        report["text_on_face"] = None
+        warns.append(f"texto no rosto: não medido ({str(e)[:80]})")
+
     report["fails"], report["warns"] = fails, warns
     (edit_dir / "verify").mkdir(exist_ok=True)
     (edit_dir / "verify" / "qc_final.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
