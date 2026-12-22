@@ -16,7 +16,7 @@ Needs the `matting` extra (torch): `uv sync --extra matting`.
 
 Usage:
     python helpers/person_matte.py cut.mp4 -o remotion/public/fg.webm
-    python helpers/person_matte.py cut.mp4 -o fg.webm --model resnet50   # higher quality, slower
+    python helpers/person_matte.py cut.mp4 -o fg.webm --model resnet50   # Formato 1: cabeça na frente da faixa
     python helpers/person_matte.py cut.mp4 -o fg.webm --start 8 --duration 6
 """
 from __future__ import annotations
@@ -54,7 +54,8 @@ def main() -> None:
     ap.add_argument("video", type=Path)
     ap.add_argument("-o", "--output", type=Path, required=True, help="Output .webm (VP9 alpha)")
     ap.add_argument("--model", choices=["mobilenetv3", "resnet50"], default="mobilenetv3",
-                    help="mobilenetv3 = fast/good (default); resnet50 = best edges, slower")
+                    help="mobilenetv3 = corpo inteiro (padrão); resnet50 = cabeça mais estável, "
+                         "para o Formato 1; no corpo inteiro pode puxar a cadeira")
     ap.add_argument("--device", default="auto", help="auto | mps | cuda | cpu")
     ap.add_argument("--downsample", type=float, default=None,
                     help="RVM downsample_ratio (default: auto from resolution)")

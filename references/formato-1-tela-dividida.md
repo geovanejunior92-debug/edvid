@@ -70,6 +70,11 @@ o clipe, não a faixa.
    Armadilha: nos recortes, `-ss` vai **depois** do `-i` (eles saem com um
    keyframe só e o seek de entrada devolve arquivo vazio, sem erro claro).
 4. **Um matte por janela** (`person_matte.py`, frame 0 = início da janela).
+   Usar `--model resnet50`: medido em três takes 4K (2026-12-22), a borda da cabeça treme
+   11% a 21% menos que no mobilenetv3, segura o brinco e leva o mesmo tempo. Ele pode
+   incluir um pedaço da cadeira, o que aqui não aparece porque o fundo é o mesmo vídeo.
+   Para pôr a pessoa sobre OUTRO fundo, ou texto atrás do corpo, ficar no mobilenetv3.
+   Não subir o `--downsample`: puxa poltrona e mesa para dentro do recorte.
    ~7,5s de processamento por 60 frames; barato.
 5. **Preencher o preset** e derivar as transições da UNIÃO de dois conjuntos: as
    janelas (entrada `corte`, saída `saida`) e os cortes de `segments.json` a mais
