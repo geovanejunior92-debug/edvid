@@ -357,12 +357,15 @@ def compare_takes(takes: list[dict]) -> list[dict]:
     m_cx, m_size, m_top = med("cx", "face"), med("size", "face"), med("top", "face")
     for i, t in enumerate(takes):
         beat = t.get("beat") or f"take {i + 1}"
+        # Rosto achado em menos da metade das amostras: a leitura de pele não é confiável
+        # (plano aberto, óculos). Exposição e branco ficam mudos; o aviso "rosto" sai no fim.
+        sem_leitura = t.get("face_found", 1) < 0.5
         ref = t.get("face_luma") if (t.get("face_luma") is not None and m_fl is not None) else t.get("luma")
         base = m_fl if (t.get("face_luma") is not None and m_fl is not None) else m_luma
-        if ref is not None and base and abs(ref - base) / base >= LUMA_DIFF:
+        if not sem_leitura and ref is not None and base and abs(ref - base) / base >= LUMA_DIFF:
             flags.append({"take": i, "beat": beat, "check": "exposição",
                           "delta_pct": round((ref - base) / base * 100, 1)})
-        if t.get("rg") is not None and m_rg:
+        if not sem_leitura and t.get("rg") is not None and m_rg:
             d_rg, d_bg = (t["rg"] - m_rg) / m_rg, (t["bg"] - m_bg) / m_bg
             if abs(d_rg) >= WB_DIFF or abs(d_bg) >= WB_DIFF:
                 tone = "mais quente" if d_rg > 0 or d_bg < 0 else "mais fria"
@@ -385,7 +388,7 @@ def compare_takes(takes: list[dict]) -> list[dict]:
                               "note": "rosto afundado (muito céu)", "top_pct": round(f["top"] * 100, 1)})
         if t.get("face_found", 0) < 0.5:
             flags.append({"take": i, "beat": beat, "check": "rosto",
-                          "note": f"rosto achado em só {t['face_found']*100:.0f}% das amostras"})
+                          "note": f"rosto achado em só {t['face_found']*100:.0f}% das amostras; exposição e branco sem leitura, conferir com scopes.py --edl"})
     return flags
 
 

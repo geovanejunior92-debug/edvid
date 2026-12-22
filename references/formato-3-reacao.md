@@ -8,25 +8,25 @@ Pedido do usuário em 2026-11-08. A pessoa aparece reagindo ao vídeo de outra p
 3. **Saída:** tela cheia, com a fala de encerramento. É o fim do vídeo: **sem tela azul final**.
 
 ## Regras
-- **Divisão:** no centro da tela, com dissolução larga (y 874 a 1066 em 1920; 1748 a 2132 em 4K).
+- **Divisão:** um pouco abaixo do centro, nunca acima (08/12), com dissolução larga. Em 4K, passar sempre no job: `moldura.fade_ini` 1600, `fade_fim` 2560, `topo_cabeca` 2300. O padrão do `reacao.py` (1748/2132/2000) é a altura antiga. Até 2026-12-21 a abertura cortava a dissolução na linha 2132 e deixava uma linha reta quando `fade_fim` passava disso (lote17); corrigido, a faixa agora vai até o fim da transparência. Com `trechos`, a largura vem de `fade_largura` (padrão 384), não de `fade_fim`. Nenhum gerador de job fixa a mesma moldura para o lote inteiro.
 - **Passagem:** o vídeo de cima fica transparente na parte de baixo e se funde com a imagem da pessoa, sem borda, sombra ou faixa escura. Sem matte.
-- **Troca para a saída:** clarão `saida` com whoosh baixo, a única transição do formato. Sem flash no fim da fala de entrada.
+- **Troca para a saída:** clarão `saida` com whoosh baixo, também com whoosh. O outro clarão do formato fica no corte da abertura (ver "Abertura com corte").
 - **Conteúdo maior que o trecho ouvindo:** esse trecho entra em laço, sem repetir a fala, com fusão curta só no painel de baixo.
 - **Entrada e saída:** sempre da mesma roupa. O script recusa a mistura.
 - **Identificação e pedido para seguir:** cortar do conteúdo os trechos em que a pessoa, profissional de saúde ou não, se identifica (nome, profissão, cargo, perfil) ou pede para seguir. Vale em qualquer ponto do vídeo. Transcrever com tempo por palavra antes de montar, cortar a frase inteira e conferir se o que sobra continua fazendo sentido. Nome ou perfil só escrito na tela não sai com esse corte: avisar o usuário.
 - **Chamada de abertura do criador (2026-12-03):** a entrada dele já diz "olha esse vídeo que viralizou". Se o conteúdo abre com a chamada do outro ("Você viu esse vídeo que viralizou?", "Presta atenção nesse vídeo", "Esse é o vídeo mais comentado da semana. Assiste aí."), o `ini` começa depois dela, no silêncio antes da primeira frase do assunto (conferir com `speech_regions.py`). Nunca usar `ini` fixo de 0,3 s. O `reacao.py` recusa o job quando acha essa chamada nos primeiros 6 s (`checar_abertura`); `"abertura_ok": true` libera quando a frase fizer parte do assunto. Erro de 03/12: celular, Crocs e infecção urinária foram postados com a voz do outro repetindo a frase dele.
-- **Capa:** manter o texto e a posição da capa do conteúdo original durante a entrada. Ela é extraída da abertura e volta por cima de tudo; a pessoa desce o necessário para a capa não cobrir os olhos.
+- **Capa:** sempre `capa_texto`, o cartão de aspas com balão verde (13/12). A capa original do criador só com `"capa_original": true`, a pedido.
 - **Conteúdo dentro de outra montagem:** usar só a pessoa original. A fala e a saída do outro reator saem, e o que vaza do fundo dele fica fora da dissolução.
 - **Sem zoom no conteúdo:** pedido dele em 2026-11-09. Sempre a largura inteira do vídeo, porque o zoom cortava a pessoa (vídeos 06, 08 e 12 do primeiro lote). Para esconder o que vaza, ajustar `moldura`, nunca ampliar. Logo do conteúdo que sobrar fica: avisar o usuário.
 - **Enquadramento em todo vídeo:** pedido dele em 2026-11-09. Analisar o conteúdo cena a cena e corrigir sempre o que não couber bem em cima, em todo vídeo novo. O recorte acompanha o rosto (`moldura.trechos`). Se não couber, a imagem dele desce por um tempo, a parte de baixo fica menor, e depois volta ao normal. Sem zoom. Conferir quadros de cada trecho antes de entregar.
-- **Identificação do médico:** durante a fala da entrada e da saída, e só nelas, mostrar na parte de baixo, em fonte fina e discreta: `Dr. Geovane Júnior` e `CRM - PE 28037`. Leva uma sombra escura suave por baixo (2026-11-22): sem ela o texto some em camisa clara, papel ou teclado. Takes 8 e 9 são fechados demais e a identificação cai na boca: preferir 7 e 10 a 14.
+- **Sem nome e sem CRM no vídeo:** regra dele de 2026-12-13, para todas as redes; substitui a identificação na entrada e na saída. É o padrão do `reacao.py`. `id_nome` e `id_reg` no job só a pedido.
 - **Velocidade:** 1,07× no vídeo inteiro, com o tom preservado.
 - **Resolução:** 4K vertical, a das entradas e saídas.
 
 ## Entrega
 Cada vídeo editado vai com uma legenda para o post no padrão que ele definiu ao reescrever 51 de 55 legendas em 2026-11-09 (mediana de 73 para 25 palavras). Exemplos: `~/Videos/reacoes/prontos/legendas.md` e `lote2/legendas.md`.
 
-Estrutura: gancho curto, no máximo uma frase de contexto, uma chamada para salvar, enviar ou comentar, `Dr. Geovane Júnior` / `CRM - PE 28037` e 2 a 4 hashtags do tema. Alvo de 15 a 30 palavras antes da identificação.
+Estrutura: gancho curto, no máximo uma frase de contexto, uma chamada para salvar, enviar ou comentar, e 2 a 4 hashtags do tema (máximo de 5). Alvo de 15 a 30 palavras antes das hashtags. `Dr. Geovane Júnior` / `CRM - PE 28037` entra só na legenda do Instagram; Facebook, TikTok e YouTube vão sem (13/12/2026).
 
 - A legenda chama para o vídeo e não resume o conteúdo. Lista só quando ela é o valor do post.
 - Evitar "segundo ele", "no vídeo" e "essa é a tese dele".
@@ -48,6 +48,12 @@ O job traz `conteudo`, `ini`, `fim`, `intro_fim`, `cortes`, `capa` (`box` ou `re
 ## Estado
 Em uso: lote de 20 vídeos em 2026-11-08, com quadros de cada um revisados. Áudio medido, mas não ouvido por inteiro.
 
+## Em lote
+- **Antes do primeiro render:** montar uma tira de quadros dos primeiros segundos de cada conteúdo e anotar no job onde o cartão do criador termina. A detecção automática já falhou e custou sete refações.
+- **Paralelismo:** usar `xargs -P 2` (ou outro número fixo). Contar com `jobs -r` no zsh roda em subshell, dá sempre zero e já abriu 36 renders juntos. Conferir nos primeiros segundos quantos `ffmpeg` subiram; ao cancelar, encerrar também os `ffmpeg` filhos.
+- **Revisão:** olhar quadros de vários momentos de cada vídeo. Olhos e boca precisam estar inteiros acima da dissolução.
+- **Takes:** ficam no HD EXTERNO GEOVANE, em mais de uma pasta; vale o caminho da `biblioteca.json`. Sem o HD, avisar e não seguir. O `reacao.py` para antes do render se o arquivo não estiver no caminho da biblioteca.
+
 ## Armadilhas
 - Conteúdo pode ter cartão próprio logo depois da abertura: use `cartao_ate` ou `cartao2` no job, senão ele fica por baixo da legenda nova.
 - Pessoa que anda pela largura ou close em que a boca cai na dissolução: conferir quadros de vários momentos, não só do começo.
@@ -60,7 +66,7 @@ Em uso: lote de 20 vídeos em 2026-11-08, com quadros de cada um revisados. Áud
 Aprovado por ele como padrão de todo vídeo do Formato 3. Vale também para entradas de take único (1 a 6): a escuta começa com um salto no mesmo arquivo. `"corte": false` no job volta ao formato antigo, só a pedido.
 
 
-Pedido do Dr. Geovane: a abertura mostra uma IMAGEM parada do conteúdo em cima, com ele falando embaixo; em seguida um clarão rápido (e whoosh baixo) marca o corte para outro take dele assistindo, e o conteúdo começa no corte. Na biblioteca, a entrada leva `ouvindo_arquivo`, `ouvindo` [ini, fim] e `topo_cabelo_ouvindo`; `reacao.py` entra nesse modo sozinho. `imagem_t` no job escolhe o quadro da imagem (padrão: metade de `intro_fim`). Takes atuais: entradas/saídas 7, 8 e 9 (arquivos 1.x, 2.x, 3.x em Downloads).
+Pedido do Dr. Geovane: a abertura mostra uma IMAGEM parada do conteúdo em cima, com ele falando embaixo; em seguida um clarão rápido (e whoosh baixo) marca o corte para outro take dele assistindo, e o conteúdo começa no corte. Na biblioteca, a entrada leva `ouvindo_arquivo`, `ouvindo` [ini, fim] e `topo_cabelo_ouvindo`; `reacao.py` entra nesse modo sozinho. `imagem_t` no job escolhe o quadro da imagem (padrão: metade de `intro_fim`). Takes completos: 7 a 16, com o caminho de cada um em `biblioteca.json`.
 
 ## Cartão de aspas desenhado (2026-11-16)
 

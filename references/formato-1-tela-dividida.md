@@ -25,7 +25,7 @@ Os valores fixos estão lá; o que segue é o porquê e o que varia.
 | Camada | Valor fixo | Varia por vídeo |
 |---|---|---|
 | Base | layout 1080×1920 renderizado na resolução do `cut.mp4` (4K = `--scale 2`), fps da fonte (60), câmera `zooms [1.14,1.2,1.12,1.22]`, `pushIn 0.04` | `durationSec` |
-| Capa | `hookStacked`: entra em `offsetY 0.30`, desliza para `0.155` (1,0s→1,9s), some em **4,0s**; branco com a palavra-chave em **`#3b82f6`**; tamanhos 112/66/112/92 | as 4 linhas |
+| Capa | `hookStacked`: entra em `offsetY 0.26`, desliza para `0.07` (1,0s→1,9s), some em **4,0s**; branco com a palavra-chave em **`#3b82f6`**; tamanhos 112/66/112/92 | as 4 linhas |
 | Logo | `brand/logo-transparente.png`, centralizada na **borda inferior**, `width 520`, `bottom 120`, até **4,0s** | — |
 | Legenda | `stacked`, `stackedOffsetY 0.30`, `fontScale 0.92`, `accent` e `pencilColor` **`#3b82f6`**, `sfx.enabled: false` (sem clique automático; acento só em `sfxCues`). `stackedOffsetY` é fração da altura a partir do centro: valor maior desce a legenda | — |
 | Tela dividida | `bandH 508` + blend 100 = 608 (altura natural de um 16:9), `fit cover`, `layout top`, `focusY 560`, `matte` por janela, `zoomPulse` alternando | as janelas e os clipes |
@@ -193,7 +193,7 @@ ampliado pelo `fit: cover` e perde largura, com perda de nitidez. Recorte a font
 
 ## Capa: para no cabelo, não no rosto (2026-08-23)
 
-`offsetY 0.26 → offsetYEnd 0.07`, substituindo o `0.30 → 0.155` do preset. Em
+`offsetY 0.26 → offsetYEnd 0.07`, substituindo o antigo `0.30 → 0.155` (preset corrigido em 2026-12-21). Em
 fonte de close o valor antigo põe as linhas em cima dos olhos e da boca. Ele pediu
 a correção **para todas as edições**. Não descer abaixo de ~0,06: mais alto encosta
 na barra superior do Reels.

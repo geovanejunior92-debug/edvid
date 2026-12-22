@@ -107,3 +107,7 @@ vídeo final.
 | Estado, por vídeo | `<edit>/edits/built_from.json` |
 | Última devolução | `<edit>/edits/last_return.json` |
 | Fontes visíveis ao app | `~/Movies/edvid-edits/` |
+
+## Integrar outro app nativo
+
+Erro genérico ao importar arquivo costuma ser permissão, não formato. Antes de testar caminhos, ler o que o app declara: `codesign -d --entitlements - --xml <app>`. Anotar na referência onde ele lê e onde grava.

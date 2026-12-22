@@ -109,7 +109,7 @@ um shutter numa entrada de janela, o hit na revelação, o swell no encerramento
 E menos é mais: a mesma edição levou *"muito cheio de efeitos sonoros, causando
 muita poluição"*. Três acentos em 60s bastam. **Riser repetido é o pior
 ofensor** — ele não entendeu três risers e perguntou o que eram (5s, 22s, 32s).
-Riser só quando o conteúdo REALMENTE constrói tensão, no máximo um por vídeo.
+Banido desde 2026-08-20; exceção: "Formato padrão Isa 1", com um só, na abertura.
 
 ## Pacote 2 (2026-08-17) — medido de uma segunda referência
 

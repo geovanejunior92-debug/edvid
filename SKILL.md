@@ -525,7 +525,7 @@ Then delete `preview_edits.json` and update `state.json`.
 
 Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for approval. No text, no graphics.
 
-0. **Repositório em dia — antes de qualquer coisa (2026-09-10).** Esta skill vive em `~/.agents/skills/edvid`, que É um repo git privado (`origin` = `geovanejunior92-debug/edvid`). Claude e Codex trabalham na MESMA instalação e os dois empurram, então a cópia local pode estar velha. Antes da transcrição: `git -C <skill> fetch origin main` e `git -C <skill> status -sb`. Atrás do remoto → `git pull --ff-only origin main` e só então comece. **Divergiu** (commit local E remoto) → **pare e avise**; nunca mescle no escuro no meio de uma edição. Editar com uma versão velha custa calibragem já aprovada — altura da capa, costura da tela dividida, som de encerramento, tudo mora neste arquivo. E **ao terminar qualquer alteração NA SKILL, commite e empurre na mesma sessão**: pedido permanente do usuário, não pergunte de novo.
+0. **Repositório em dia — antes de qualquer coisa (2026-09-10).** Esta skill vive em `~/.agents/skills/edvid`, que É um repo git PÚBLICO (tudo que subir fica visível: nada de `.env`, chave ou vídeo; `origin` = `geovanejunior92-debug/edvid`). Claude e Codex trabalham na MESMA instalação e os dois empurram, então a cópia local pode estar velha. Antes da transcrição: `git -C <skill> fetch origin main` e `git -C <skill> status -sb`. Atrás do remoto → `git pull --ff-only origin main` e só então comece. **Divergiu** (commit local E remoto) → **pare e avise**; nunca mescle no escuro no meio de uma edição. Editar com uma versão velha custa calibragem já aprovada — altura da capa, costura da tela dividida, som de encerramento, tudo mora neste arquivo. E **ao terminar qualquer alteração NA SKILL, commite e empurre na mesma sessão**: pedido permanente do usuário, não pergunte de novo.
 
 1. **Inventory.** Reference video ("faz um parecido com este")? `reference_brief.py` on it first. URL source? `ingest_url.py` first (`--section` when only a range of a longform video matters). `ffprobe` every source. `mlx_transcribe.py` per source to read and choose takes fast, then `transcribe.py` (WhisperX) only on what will be cut → `pack_transcripts.py` → read `takes_packed.md`. Note dimensions/orientation and whether it looks flat/LOG. Material you can't picture from the transcript → `watch_video.py` for a one-Read visual survey.
    **Fonte já publicada** (legenda queimada, selo fixo, cartão de encerramento) ganha um passo de bordas antes do EDL: `contact_sheet.py` nos ~0,5 s iniciais e nos ~3 s finais, para achar onde o material real começa e termina. `speech_regions.py` conta o som do cartão final como fala, `verify_cut.py` aprova cartão branco com música, e um único quadro de capa congelada passa pelos dois.
@@ -619,7 +619,7 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
    2026-09-12).** O conector da Shutterstock é somente leitura: busca e mostra
    prévia, mas não licencia nem baixa por API. O download licenciado é feito
    pelo agente no site autenticado, sem nova confirmação por clipe. O fluxo:
-   1. Buscar cada item da lista (frases descritivas em inglês funcionam melhor).
+   1. Buscar cada item da lista em português e em inglês, e também no Pexels com `pexels_search.py` (30/11: comparar as duas fontes).
       Só serve candidato marcado "Ilimitado" na página do clipe: a busca do
       conector não mostra isso, e clipe com preço é cobrança extra, então troque
       por outro.
@@ -650,7 +650,7 @@ Goal: best take of every beat, cut on silence, graded image, clean `cut.mp4` for
    request: "quero que voce sempre faça isso depois da fase 1 Corte, quando
    for para fase 2"). Once the cut is approved, before/alongside opening the
    Estilo tab, give the user ONE table: every planned insert window, the words
-   spoken there, and what to search for. They shop while you build, instead of
+   spoken there, and what to search for. The agent downloads the licensed clips itself (2026-09-12), instead of
    discovering at delivery that the art is wrong. Three rules that are the
    whole point:
    - **Read the library and the ledger FIRST.** For this user that is
@@ -1111,10 +1111,10 @@ o vídeo seja assistido 100% antes de ser entregue.
 `references/style-premium-editorial.md`, on top of shortform.md, unless they
 explicitly ask for a different look.** A standing preset (2026-08-15, built
 from a detailed brief + direct frame analysis of a reference creator's real
-Reels): warm-restrained color grade, stacked title cards with a script-font
-accent word, centered ExtraBold dialogue captions, -16 LUFS voice mastering,
-HEVC 2-pass delivery export. Every piece is real code (grade preset,
-Remotion components, render.py flags), not just prose — the reference file
+Reels): stacked title cards with a script-font accent word, ExtraBold captions
+in the low band (never centered), source color untouched, no voice mastering
+by default (he rejected grade, centering and mastering), HEVC 2-pass export. Every piece is real code (Remotion
+components, render.py flags), not just prose — the reference file
 has the exact pointers. Don't re-derive this style from scratch each time;
 read the file.
 

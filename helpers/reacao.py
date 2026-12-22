@@ -36,8 +36,14 @@ EFX_INTERVALO = 5.0               # mínimo entre dois efeitos de transição
 LEG_Y, LEG_H = 1180, 560          # faixa da legenda nova, acima da dissolução
 FONTE_ID = RAIZ / "assets/fonts/Poppins-Light.ttf"
 FONTE_CARTAO = RAIZ / "assets/fonts/Montserrat-ExtraBold.ttf"
-ID_NOME, ID_REG = "Dr. Geovane Júnior", "CRM - PE 28037"
+ID_NOME, ID_REG = "", ""  # sem nome nem CRM no vídeo (regra de 13/12/2026); job["id_nome"]/["id_reg"] só a pedido
 ID_Y = 3190                       # acima da área que o Instagram cobre com a legenda do post
+
+
+def tamanho(p: str) -> tuple[int, int]:
+    w, h = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                           "-of", "csv=p=0:s=x", p], capture_output=True, text=True, check=True).stdout.strip().split("x")[:2]
+    return int(w), int(h)
 
 
 def duracao(p: str) -> float:
@@ -109,8 +115,19 @@ def conteudo_limpo(arq: str, fica, destino: str) -> None:
                     "-c:a", "aac", "-b:a", "256k", destino], check=True)
 
 
-def mascara(destino: str, ini: int = FADE_INI, fim: int = FADE_FIM) -> None:
-    y = np.arange(FADE_FIM, dtype=np.float32)
+def altura_painel(fade_fim: int, y: float, largura: int, altura: int) -> int:
+    """Altura (em 4K) da faixa do conteúdo: precisa ir até o fim da dissolução.
+
+    Era fixa em 2132. Com `fade_fim` maior, a faixa acabava com a transparência pela metade e
+    sobrava uma linha reta (a "costura dura" do lote17, 2026-12-19). O limite é o que a fonte tem.
+    """
+    cabe = int((altura / largura * 720 - y) * 3) // 2 * 2
+    return max(FADE_FIM, min(int(fade_fim) // 2 * 2, cabe, H))
+
+
+def mascara(destino: str, ini: int = FADE_INI, fim: int = FADE_FIM, alt: int = FADE_FIM) -> None:
+    fim = min(fim, alt)   # a dissolução sempre termina dentro da faixa, nunca é cortada
+    y = np.arange(alt, dtype=np.float32)
     t = np.clip((y - ini) / (fim - ini), 0, 1)
     a = 1 - t * t * (3 - 2 * t)
     Image.fromarray(np.tile((a * 255).astype(np.uint8)[:, None], (1, W))).convert("L").save(destino)
@@ -369,9 +386,20 @@ def checar_abertura(job: dict) -> None:
                          f"ini={ini}: \"{txt[:90]}\". Mova o ini para depois dela, ou use \"abertura_ok\": true.")
 
 
+def conferir_arquivos(clipes: list[dict]) -> None:
+    """Para antes do render se um take da biblioteca mudou de lugar (a pasta mora no HD externo)."""
+    faltam = sorted({c[k] for c in clipes for k in ("arquivo", "ouvindo_arquivo")
+                     if c.get(k) and not os.path.exists(os.path.expanduser(c[k]))})
+    if faltam:
+        raise SystemExit("Take não encontrado:\n  " + "\n  ".join(faltam) +
+                         "\nConecte o HD externo ou corrija o caminho em biblioteca.json "
+                         "(procurar pelo nome com mdfind -name).")
+
+
 def montar(job: dict, biblioteca: str, saida: str) -> dict:
     lib = json.load(open(os.path.expanduser(biblioteca)))["clipes"]
     ent, sai = lib[f"entrada {job['entrada']}"], lib[f"saida {job['saida']}"]
+    conferir_arquivos([ent, sai])
     if ent["roupa"] != sai["roupa"]:
         raise SystemExit(f"Roupas diferentes: entrada {job['entrada']} e saída {job['saida']}.")
     tmp = tempfile.mkdtemp(prefix="reacao-")
@@ -423,7 +451,9 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     # moldura: conteúdo em que a pessoa anda pela largura toda não pode levar zoom.
     # Mostra a largura inteira e termina a dissolução antes de vazar o outro reator.
     mold = job.get("moldura") or {}
-    mascara(masc, mold.get("fade_ini", FADE_INI), mold.get("fade_fim", FADE_FIM))
+    lw, lh = tamanho(limpo)
+    alt = altura_painel(mold.get("fade_fim", FADE_FIM), mold.get("y", 0), lw, lh)
+    mascara(masc, mold.get("fade_ini", FADE_INI), mold.get("fade_fim", FADE_FIM), alt)
     leg_y = mold.get("leg_y", LEG_Y)
     if job.get("capa_texto"):  # cartão desenhado no padrão aprovado, no lugar do extraído
         base_capa = cartao_aspas(job["capa_texto"], capa, job.get("capa_base", 2050))
@@ -540,16 +570,16 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     # abertura em escala 1: a capa original continua alinhada com a imagem de baixo dela
     if corte:  # imagem parada: um quadro da capa do conteúdo
         ti = job.get("imagem_t", job["intro_fim"] / 2)
-        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]trim=start={ti:.3f}:duration={2 / FPS:.4f},setpts=PTS-STARTPTS,crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
                  f"fps={FPS},tpad=stop_mode=clone:stop_duration={d_a:.3f},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     else:
-        f.append(f"[{i_p}:v]crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,"
+        f.append(f"[{i_p}:v]crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,"
                  f"setpts=PTS*{d_a / job['intro_fim']:.5f},fps={FPS},trim=duration={d_a:.3f},setpts=PTS-STARTPTS,format=yuv420p[t1i]")
     # tela_cheia (pedido de 2026-11-19): trechos em segundos do conteúdo já cortado em que a pessoa
     # do conteúdo não aparece (b-roll). Neles o conteúdo ocupa a tela inteira até a pessoa voltar.
     cheia = [(float(a), float(b)) for a, b in job.get("tela_cheia", []) if b > T + 0.05]
     f.append(f"[{i_c}:v]split={3 if cheia else 2}[cc1][cc2]" + ("[cc3]" if cheia else ""))
-    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720,scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
+    f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
     f.append("[t1i][t1c]concat=n=2:v=1:a=0,format=yuva420p[t1a]")
     f.append(f"[{i_m}:v]format=gray,split=2[mm1][mm2]")
     f.append(f"[mm1]trim=duration={D:.3f},setpts=PTS-STARTPTS[m1]")
@@ -568,7 +598,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     f.append(f"[c1k][id1]overlay=0:{ID_Y}:eof_action=pass,format=yuv420p[p1]")
     # meio: recorte acima da legenda antiga e do que vaza do outro reator
     # sem zoom (pedido de 2026-11-09): largura inteira, só desce o recorte com moldura.y
-    recorte = f"crop=iw:iw*711/720:0:{mold.get('y', 0)}*iw/720"
+    recorte = f"crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720"
     if trechos:
         y_cont = "3*(" + expr_degrau(trechos, "y", T) + ")"
         fi = expr_rampa(trechos, "fade_ini", T)
@@ -579,7 +609,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
                  f"crop=16:{H}:0:'{H}-({fi})',scale={W}:{H}:flags=neighbor,format=gray[m2]")
     else:
         f.append(f"[cc2]trim={T:.3f}:{L:.3f},setpts=PTS-STARTPTS,{recorte},"
-                 f"scale={W}:{FADE_FIM}:flags=lanczos,setsar=1,fps={FPS},format=yuva420p[t2a]")
+                 f"scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuva420p[t2a]")
         f.append(f"[mm2]trim=duration={L - T:.3f},setpts=PTS-STARTPTS[m2]")
     f.append("[t2a][m2]alphamerge[t2]")
     f.append("[f2][t2]overlay=0:0:shortest=1[c2s]")

@@ -177,7 +177,7 @@ def main() -> None:
         print("\nfaixa superior — movimento por janela:")
         for i, w in enumerate(janelas, 1):
             dur = max(0.5, min(2.0, float(w["end"]) - float(w["start"]) - 0.4))
-            m = motion(final, float(w["start"]) + 0.25, dur, crop="crop=1080:460:0:0")
+            m = motion(final, float(w["start"]) + 0.25, dur, crop="crop=iw:trunc(ih*460/1920/2)*2:0:0")
             # Insert de IMAGEM é parado por natureza — o que ele precisa provar é
             # que o Ken-Burns está vivo, não que tem movimento de vídeo. Limiar
             # próprio e bem mais baixo (2026-08-17, quando entraram manchetes).

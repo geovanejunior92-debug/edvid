@@ -759,7 +759,7 @@ covers don't stack:
 
 ```json
 "hook": {"enabled": false},
-"hookStacked": {"enabled": true, "endSec": 6.5, "offsetY": 0.30, "color": "#ffffff",
+"hookStacked": {"enabled": true, "endSec": 4.0, "offsetY": 0.26, "offsetYEnd": 0.07, "color": "#ffffff",
   "lines": [{"text": "4 hábitos", "style": 0, "size": 112},
             {"text": "que estão destruindo", "style": 1, "size": 66},
             {"text": "a sua tireoide", "style": 2, "size": 112, "color": "#3b82f6"},

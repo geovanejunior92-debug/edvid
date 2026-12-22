@@ -30,8 +30,8 @@
   "hookStacked": {
     "enabled": true,
     "endSec": 4.0,
-    "offsetY": 0.3,
-    "offsetYEnd": 0.155,
+    "offsetY": 0.26,
+    "offsetYEnd": 0.07,
     "slideStartSec": 1.0,
     "slideDurSec": 0.9,
     "color": "#ffffff",
