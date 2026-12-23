@@ -75,7 +75,7 @@ Em uso: lote de 20 vídeos em 2026-11-08, com quadros de cada um revisados. Áud
 Aprovado por ele como padrão de todo vídeo do Formato 3. Vale também para entradas de take único (1 a 6): a escuta começa com um salto no mesmo arquivo. `"corte": false` no job volta ao formato antigo, só a pedido.
 
 
-Pedido do Dr. Geovane: a abertura mostra uma IMAGEM parada do conteúdo em cima, com ele falando embaixo; em seguida um clarão rápido (e whoosh baixo) marca o corte para outro take dele assistindo, e o conteúdo começa no corte. Na biblioteca, a entrada leva `ouvindo_arquivo`, `ouvindo` [ini, fim] e `topo_cabelo_ouvindo`; `reacao.py` entra nesse modo sozinho. `imagem_t` no job escolhe o quadro da imagem (padrão: metade de `intro_fim`). Takes completos: 7 a 29, com o caminho de cada um em `biblioteca.json`.
+Pedido do Dr. Geovane: a abertura mostra uma IMAGEM parada do conteúdo em cima, com ele falando embaixo; em seguida um clarão rápido (e whoosh baixo) marca o corte para outro take dele assistindo, e o conteúdo começa no corte. Na biblioteca, a entrada leva `ouvindo_arquivo`, `ouvindo` [ini, fim] e `topo_cabelo_ouvindo`; `reacao.py` entra nesse modo sozinho. `imagem_t` no job escolhe o quadro da imagem (padrão: metade de `intro_fim`). Pode ser depois de `intro_fim`: se o vídeo original abre com título ou cartão próprio, escolha um quadro em que ele já sumiu, senão os dois textos se sobrepõem na capa. Takes completos: 7 a 29, com o caminho de cada um em `biblioteca.json`.
 
 ## Cartão de aspas desenhado (2026-11-16)
 

@@ -578,7 +578,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
         n = len(segs)
     i_c, i_p, i_s, i_m, i_k, i_w, i_l, i_id = n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7
     D = d_a + T
-    inp += ["-i", limpo, "-t", f"{job['intro_fim']:.3f}", "-i", arq,
+    inp += ["-i", limpo, "-t", f"{max(job['intro_fim'], job.get('imagem_t', 0) + 0.1):.3f}", "-i", arq,
             "-ss", f"{s0:.3f}", "-t", f"{d_c:.3f}", "-i", sai["arquivo"],
             "-loop", "1", "-framerate", str(FPS), "-i", masc,
             "-loop", "1", "-framerate", str(FPS), "-i", capa,
