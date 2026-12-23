@@ -115,6 +115,29 @@ def conteudo_limpo(arq: str, fica, destino: str) -> None:
                     "-c:a", "aac", "-b:a", "256k", destino], check=True)
 
 
+def fim_do_cartao(q: np.ndarray, fps: int = 30) -> float:
+    """Segundos, a partir do primeiro quadro, em que o balão verde-menta do vídeo ORIGINAL ainda está na tela.
+
+    q: quadros RGB pequenos do começo do conteúdo. Só conta o balão que já está no quadro 0 e some em
+    até 1 s; verde que fica (roupa, cenário) não é cartão."""
+    f = q.astype(int)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    n = ((abs(r - 75) < 45) & (g > 185) & (abs(b - 150) < 45) & (g - r > 90) & (g - b > 35)).reshape(len(f), -1).sum(1)
+    if not len(n) or n[0] < 150:
+        return 0.0
+    for i in range(1, min(len(n), fps + 1)):
+        if n[i] < n[0] * 0.5:
+            return (i + 1) / fps      # um quadro de folga
+    return 0.0
+
+
+def congelar_inicio(limpo: str, seg: float, destino: str) -> None:
+    """Troca a imagem dos primeiros `seg` s pelo quadro que vem logo depois; o som não muda."""
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", limpo, "-vf",
+                    f"trim=start={seg:.3f},setpts=PTS-STARTPTS,tpad=start_mode=clone:start_duration={seg:.3f}",
+                    "-c:v", "prores_ks", "-profile:v", "3", "-c:a", "copy", destino], check=True)
+
+
 def estender(y_max: float, fim: int, largura: int, altura: int) -> str:
     """Conteúdo mais curto que o painel: repete a última linha até o fim da dissolução.
 
@@ -455,6 +478,12 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     fica = trechos_mantidos(ini, fim, job.get("cortes", []))
     limpo = f"{tmp}/conteudo.mov"
     conteudo_limpo(arq, fica, limpo)
+    # cartão de aspas do vídeo original que ainda aparece no 1º instante: imagem parada até ele sumir
+    c0 = fim_do_cartao(quadros(limpo, 0, 1.5, 30, 180, 320, "rgb24"))
+    if c0:
+        congelar_inicio(limpo, c0, f"{tmp}/conteudo_c.mov")
+        limpo = f"{tmp}/conteudo_c.mov"
+        print(f"cartão do original coberto nos primeiros {c0:.2f}s", file=sys.stderr)
     L = duracao(limpo)
 
     checar_abertura(job)
