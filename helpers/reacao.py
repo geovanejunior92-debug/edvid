@@ -431,9 +431,22 @@ def conferir_arquivos(clipes: list[dict]) -> None:
                          "(procurar pelo nome com mdfind -name).")
 
 
+def conferir_pagina(job: dict, clipes: list[dict]) -> None:
+    """Takes exclusivos por Página (regra dele, 23/12/2026): o da principal nunca entra na Jr, e vice-versa.
+
+    Take com `pagina` só renderiza em job com a mesma `pagina`; job com `pagina` não aceita take
+    antigo, sem dono, porque esses já rodaram nas duas Páginas."""
+    quer = job.get("pagina")
+    for c in clipes:
+        if c.get("pagina") != quer:
+            raise SystemExit(f"Take de outra Página: job \"pagina\": {quer!r}, take de {c.get('pagina')!r} "
+                             f"({os.path.basename(c['arquivo'])}). Principal e Jr não dividem takes.")
+
+
 def montar(job: dict, biblioteca: str, saida: str) -> dict:
     lib = json.load(open(os.path.expanduser(biblioteca)))["clipes"]
     ent, sai = lib[f"entrada {job['entrada']}"], lib[f"saida {job['saida']}"]
+    conferir_pagina(job, [ent, sai])
     conferir_arquivos([ent, sai])
     if ent["roupa"] != sai["roupa"]:
         raise SystemExit(f"Roupas diferentes: entrada {job['entrada']} e saída {job['saida']}.")
