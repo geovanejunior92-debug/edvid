@@ -24,8 +24,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 2160, 3840
 FPS = 30
-FADE_INI, FADE_FIM = 1748, 2132   # dissolução larga: 874 a 1066 em 1080x1920
-TOPO_CABECA = 2000
+FADE_INI, FADE_FIM = 1600, 2560   # dissolução larga aprovada por ele em 08/12 e de novo em 24/12/2026
+TOPO_CABECA = 2300
+EU_FOLGA = FADE_FIM - TOPO_CABECA    # quanto a cabeça dele entra na transparência, nos trechos
+LARGURA_MIN = 900                    # menos que isso a divisão vira linha reta
 XFADE = 0.2
 VELOCIDADE = 1.07
 RAIZ = Path(__file__).resolve().parent.parent
@@ -173,6 +175,29 @@ def limitar_abertura(mold: dict) -> dict:
     return m
 
 
+def alargar(mold: dict) -> dict:
+    """Trava da divisão: transição estreita vira a larga, na abertura e nos trechos.
+
+    Em 24/12/2026, 178 vídeos dos lotes 19 e 20 saíram com 384 linhas em vez de 960 porque os
+    geradores de job fixavam 1748/2132 ou esqueciam `fade_largura`. O centro da linha é mantido,
+    nunca acima de 1600. Só `"estreita": true` no job desliga.
+    """
+    m = dict(mold)
+    if m.get("estreita"):
+        return m
+    padrao = FADE_FIM - FADE_INI
+    larg = m.get("fade_fim", FADE_FIM) - m.get("fade_ini", FADE_INI)
+    if larg < LARGURA_MIN or m.get("topo_cabeca", TOPO_CABECA) + 260 - m.get("fade_ini", FADE_INI) < LARGURA_MIN:
+        m.update(fade_ini=FADE_INI, fade_fim=FADE_FIM, topo_cabeca=TOPO_CABECA)
+    if m.get("trechos"):
+        antes = m.get("fade_largura", 384)
+        if antes < LARGURA_MIN:
+            d = (padrao - antes) // 2
+            m["trechos"] = [dict(x, fade_ini=max(FADE_INI, x["fade_ini"] - d - 62)) for x in m["trechos"]]
+            m["fade_largura"], m["eu_folga"] = padrao, EU_FOLGA
+    return m
+
+
 def altura_painel(fade_fim: int, y: float, largura: int, altura: int) -> int:
     """Altura (em 4K) da faixa do conteúdo: precisa ir até o fim da dissolução.
 
@@ -189,6 +214,29 @@ def mascara(destino: str, ini: int = FADE_INI, fim: int = FADE_FIM, alt: int = F
     t = np.clip((y - ini) / (fim - ini), 0, 1)
     a = 1 - t * t * (3 - 2 * t)
     Image.fromarray(np.tile((a * 255).astype(np.uint8)[:, None], (1, W))).convert("L").save(destino)
+
+
+def mascara_borrao(destino: str, a: int, b: int, em_cima: bool) -> None:
+    """Máscara vertical do borrão: cheia acima de `a` (ou abaixo de `b`), com rampa entre os dois."""
+    y = np.arange(H, dtype=np.float32)
+    t = np.clip((y - a) / max(1, b - a), 0, 1)
+    t = t * t * (3 - 2 * t)
+    m = 1 - t if em_cima else t
+    Image.fromarray(np.tile((m * 255).astype(np.uint8)[:, None], (1, 16))).convert("L").save(destino)
+
+
+def borrar(ent: str, sai: str, masc: str, alt: int, y0: int, y1: int, sv: float = 9) -> list:
+    """Desfoca só a faixa y0–y1, com a máscara. Dois usos na divisão (2026-12-24): a quina do teto do
+    take, que desenhava uma linha reta no meio da transparência, e a legenda antiga que sobrava como
+    fantasma. Trabalhar só na faixa evita passar o quadro 4K inteiro pelo filtro."""
+    n = f"bo{sai}"
+    y0 = max(0, y0) // 20 * 20
+    h = min(alt, y1) // 20 * 20 - y0
+    return [f"[{ent}]split=2[{n}a][{n}b]",
+            f"[{n}b]crop={W}:{h}:0:{y0},scale={W // 10}:{h // 10}:flags=area,gblur=sigma=5:sigmaV={sv},scale={W}:{h}:flags=bicubic,format=yuva420p[{n}c]",
+            f"movie='{masc}':loop=0,setpts=N/({FPS}*TB),fps={FPS},format=gray,crop=16:{h}:0:{y0},scale={W}:{h}:flags=neighbor[{n}m]",
+            f"[{n}c][{n}m]alphamerge=shortest=1[{n}d]",
+            f"[{n}a][{n}d]overlay=0:{y0}:shortest=1,format=yuv420p[{sai}]"]
 
 
 def mascara_area(fr: np.ndarray, area: dict):
@@ -533,7 +581,7 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
         job["moldura"] = auto["moldura"]
         for o in auto["olhar"][:8]:
             print(f"OLHAR enquadramento em {o['t']}s do conteúdo: nada coube bem", file=sys.stderr)
-    mold = limitar_abertura(job["moldura"])
+    mold = limitar_abertura(alargar(job["moldura"]))
     lw, lh = tamanho(limpo)
     y_max = max([mold.get("y", 0)] + [x["y"] for x in mold.get("trechos") or []])
     fim_max = max([mold.get("fade_fim", FADE_FIM)] + [x["fade_ini"] + mold.get("fade_largura", FADE_FIM - FADE_INI)
@@ -646,17 +694,26 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     # na abertura, a pessoa desce o que for preciso para a capa não cobrir os olhos
     d_ab = max(mold.get("topo_cabeca", TOPO_CABECA) - ent["topo_cabelo"], base_capa - 260 - ent["topo_cabelo"])
     f.append(f"[{ult}]split=2[ba][bm]")
-    f.append(f"[ba]trim=0:{D:.3f},setpts=PTS-STARTPTS,{descer(d_ab)}[f1]")
+    f.append(f"[ba]trim=0:{D:.3f},setpts=PTS-STARTPTS,{descer(d_ab)}[f1x]")
+    mb1, mb2, mbc = f"{tmp}/borrao1.png", f"{tmp}/borrao2.png", f"{tmp}/borrao_c.png"
+    cab1 = ent["topo_cabelo"] + max(0, d_ab)
+    mascara_borrao(mb1, cab1 - 230, cab1 - 60, True)
+    mascara_borrao(mbc, mold.get("borrao_ini", 1990), mold.get("borrao_ini", 1990) + 110, False)
+    f += borrar("f1x", "f1", mb1, H, mold.get("fade_ini", FADE_INI) - 100, cab1)
     if trechos:
         cab = cab_ouv
-        vao = max(0, fw - mold.get("eu_folga", 132) - cab + 8) // 2 * 2   # take que começaria abaixo da dissolução
+        vao = max(0, fw - mold.get("eu_folga", EU_FOLGA) - cab + 8) // 2 * 2   # take que começaria abaixo da dissolução
         cima = f",pad={W}:ih+{vao}:0:{vao}:black,fillborders=left=0:right=0:top={vao}:bottom=0:mode=smear" if vao else ""
-        y_eu = expr_rampa(trechos, "fade_ini", T, fw - mold.get("eu_folga", 132) - cab - vao)  # folga maior: a cabeça entra mais na transparência
+        y_eu = expr_rampa(trechos, "fade_ini", T, fw - mold.get("eu_folga", EU_FOLGA) - cab - vao)  # folga maior: a cabeça entra mais na transparência
         f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS{cima}[bmt]")
         f.append(f"color=black:s={W}x{H}:r={FPS}:d={L - T + 1:.3f},format=yuv420p[bgm]")
-        f.append(f"[bgm][bmt]overlay=0:'{y_eu}':shortest=1,format=yuv420p[f2]")
+        f.append(f"[bgm][bmt]overlay=0:'{y_eu}':shortest=1,format=yuv420p[f2x]")
+        cab2 = trechos[0]["fade_ini"] + fw - mold.get("eu_folga", EU_FOLGA)
     else:
-        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS,{descer(d_int)}[f2]")
+        f.append(f"[bm]trim={D:.3f}:{d_a + L:.3f},setpts=PTS-STARTPTS,{descer(d_int)}[f2x]")
+        cab2 = cab_ouv + max(0, d_int)
+    mascara_borrao(mb2, cab2 - 230, cab2 - 60, True)
+    f += borrar("f2x", "f2", mb2, H, min([x["fade_ini"] for x in trechos or []] or [mold.get("fade_ini", FADE_INI)]) - 100, cab2)
     # abertura em escala 1: a capa original continua alinhada com a imagem de baixo dela
     if corte:  # imagem parada: um quadro da capa do conteúdo
         ti = job.get("imagem_t", job["intro_fim"] / 2)
@@ -670,7 +727,9 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     cheia = [(float(a), float(b)) for a, b in job.get("tela_cheia", []) if b > T + 0.05]
     f.append(f"[{i_c}:v]split={3 if cheia else 2}[cc1][cc2]" + ("[cc3]" if cheia else ""))
     f.append(f"[cc1]trim=0:{T:.3f},setpts=PTS-STARTPTS,{ext}crop=iw:iw*{alt}/{W}:0:{mold.get('y', 0)}*iw/720,scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t1c]")
-    f.append("[t1i][t1c]concat=n=2:v=1:a=0,format=yuva420p[t1a]")
+    f.append("[t1i][t1c]concat=n=2:v=1:a=0,format=yuv420p[t1b]")
+    f += borrar("t1b", "t1b2", mbc, alt, mold.get("borrao_ini", 1990) - 20, FADE_FIM + 20)
+    f.append("[t1b2]format=yuva420p[t1a]")
     f.append(f"[{i_m}:v]format=gray,split=2[mm1][mm2]")
     f.append(f"[mm1]trim=duration={D:.3f},setpts=PTS-STARTPTS[m1]")
     f.append("[t1a][m1]alphamerge[t1]")
@@ -693,14 +752,17 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
         y_cont = "3*(" + expr_degrau(trechos, "y", T) + ")"
         fi = expr_rampa(trechos, "fade_ini", T)
         f.append(f"[cc2]trim={T:.3f}:{L:.3f},setpts=PTS-STARTPTS,{ext}scale={W}:-2:flags=lanczos,setsar=1,fps={FPS},"
-                 f"pad={W}:{2 * H}:0:0:black,crop={W}:{H}:0:'{y_cont}',format=yuva420p[t2a]")
+                 f"pad={W}:{2 * H}:0:0:black,crop={W}:{H}:0:'{y_cont}',format=yuv420p[t2b]")
+        f += borrar("t2b", "t2b2", mbc, H, mold.get("borrao_ini", 1990) - 20, 3000)
         f.append(f"[mm2]nullsink")
         f.append(f"[{i_alta}:v]format=gray,trim=duration={L - T:.3f},setpts=PTS-STARTPTS,"
                  f"crop=16:{H}:0:'{H}-({fi})',scale={W}:{H}:flags=neighbor,format=gray[m2]")
     else:
         f.append(f"[cc2]trim={T:.3f}:{L:.3f},setpts=PTS-STARTPTS,{recorte},"
-                 f"scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuva420p[t2a]")
+                 f"scale={W}:{alt}:flags=lanczos,setsar=1,fps={FPS},format=yuv420p[t2b]")
+        f += borrar("t2b", "t2b2", mbc, alt, mold.get("borrao_ini", 1990) - 20, FADE_FIM + 20)
         f.append(f"[mm2]trim=duration={L - T:.3f},setpts=PTS-STARTPTS[m2]")
+    f.append("[t2b2]format=yuva420p[t2a]")
     f.append("[t2a][m2]alphamerge[t2]")
     f.append("[f2][t2]overlay=0:0:shortest=1[c2s]")
     ult2 = "c2s"
