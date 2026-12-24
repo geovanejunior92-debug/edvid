@@ -10,9 +10,11 @@ isso o conteúdo é recortado acima dela e ganha legenda nova, acima da dissolu�
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import re
+import shutil
 import sys
 import subprocess
 import tempfile
@@ -522,6 +524,10 @@ def montar(job: dict, biblioteca: str, saida: str) -> dict:
     if ent["roupa"] != sai["roupa"]:
         raise SystemExit(f"Roupas diferentes: entrada {job['entrada']} e saída {job['saida']}.")
     tmp = tempfile.mkdtemp(prefix="reacao-")
+    # A pasta chega a 1,8 GB por vídeo; sem isto um lote enche o disco (38 GB em 24/12).
+    # EDVID_KEEP_TMP=1 mantém a pasta para depuração.
+    if not os.environ.get("EDVID_KEEP_TMP"):
+        atexit.register(shutil.rmtree, tmp, ignore_errors=True)
     arq, ini, fim = job["conteudo"], job["ini"], job["fim"]
     fica = trechos_mantidos(ini, fim, job.get("cortes", []))
     limpo = f"{tmp}/conteudo.mov"
